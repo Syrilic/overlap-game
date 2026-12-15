@@ -1,331 +1,137 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f7f7f2">
-  <title>Overlap — Daily Word Chain</title>
-  <style>
-    :root {
-      --bg: #f7f7f2; --paper: #fff; --ink: #20231f; --muted: #777d73;
-      --line: #e5e7df; --green: #347a54; --green-soft: #e8f2e9;
-      --red: #b84c45; --shadow: 0 12px 35px rgba(31,39,30,.07);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--ink);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      min-height: 100vh;
-    }
-    button, input { font: inherit; }
-    .shell { width: min(720px, calc(100% - 32px)); margin: 0 auto; padding: 25px 0 48px; }
-    header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:35px; }
-    .brand { font-size: 1.35rem; font-weight: 850; letter-spacing:-.06em; }
-    .brand span { color:var(--green); }
-    .header-actions { display:flex; gap:8px; }
-    .icon-btn {
-      border:1px solid var(--line); background:var(--paper); border-radius:12px;
-      padding:9px 12px; color:var(--ink); cursor:pointer; font-size:.88rem;
-    }
-    .intro { text-align:center; margin-bottom:25px; }
-    .eyebrow { color:var(--green); text-transform:uppercase; letter-spacing:.15em; font-size:.72rem; font-weight:800; }
-    h1 { margin:8px 0 7px; font-size:clamp(2.25rem, 8vw, 3.4rem); letter-spacing:-.075em; }
-    .subtitle { color:var(--muted); margin:0; font-size:.98rem; }
-    .panel { background:var(--paper); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); padding:clamp(18px, 4vw, 30px); }
-    .endpoints { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px; margin-bottom:24px; }
-    .endpoint { border:1px solid var(--line); border-radius:16px; padding:14px 8px; text-align:center; min-width:0; }
-    .endpoint small { display:block; color:var(--muted); font-size:.68rem; font-weight:800; letter-spacing:.12em; margin-bottom:6px; }
-    .endpoint strong { font-size:clamp(1.1rem, 4vw, 1.55rem); letter-spacing:.04em; overflow-wrap:anywhere; }
-    .arrow { color:var(--green); font-size:1.3rem; font-weight:800; }
-    .instruction { text-align:center; color:var(--muted); font-size:.9rem; line-height:1.5; margin:0 auto 20px; max-width:440px; }
-    .chain { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; min-height:54px; margin:0 0 20px; }
-    .word-chip { border:1px solid var(--line); background:#fbfcf9; border-radius:11px; padding:10px 12px; font-weight:800; letter-spacing:.045em; }
-    .word-chip.current { background:var(--green-soft); border-color:#c6ddc9; }
-    .chain-arrow { color:#a4aa9f; font-weight:700; }
-    .entry-row { display:flex; gap:9px; }
-    input {
-      min-width:0; flex:1; border:1.5px solid var(--line); border-radius:13px;
-      padding:14px 15px; outline:none; text-transform:uppercase; font-weight:750; letter-spacing:.08em;
-      background:#fff; color:var(--ink);
-    }
-    input:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(52,122,84,.1); }
-    .primary {
-      border:0; border-radius:13px; padding:0 20px; background:var(--green); color:white;
-      font-weight:800; cursor:pointer; transition:transform .12s, opacity .12s;
-    }
-    .primary:hover { transform:translateY(-1px); }
-    .primary:disabled { opacity:.45; cursor:not-allowed; transform:none; }
-    .feedback { min-height:25px; text-align:center; margin:12px 0 0; font-size:.86rem; color:var(--muted); }
-    .feedback.error { color:var(--red); }
-    .feedback.success { color:var(--green); font-weight:700; }
-    .tools { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:17px; }
-    .text-btn { border:0; background:transparent; color:var(--green); font-weight:750; cursor:pointer; padding:8px 0; }
-    .text-btn:disabled { color:#aeb5aa; cursor:not-allowed; }
-    .hint-count { color:var(--muted); font-size:.78rem; }
-    .result { display:none; margin-top:18px; padding:17px; border-radius:15px; background:var(--green-soft); text-align:center; }
-    .result.show { display:block; }
-    .result h2 { margin:0 0 5px; font-size:1.35rem; }
-    .result p { color:#4f6855; margin:0 0 13px; font-size:.9rem; }
-    .secondary {
-      border:1px solid #c6ddc9; border-radius:11px; background:white; padding:10px 14px;
-      color:var(--green); font-weight:800; cursor:pointer;
-    }
-    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:15px; }
-    .stat { text-align:center; padding:14px 6px; border:1px solid var(--line); border-radius:14px; background:#fff; }
-    .stat strong { display:block; font-size:1.45rem; letter-spacing:-.04em; }
-    .stat span { display:block; color:var(--muted); font-size:.7rem; margin-top:3px; }
-    .below { color:var(--muted); text-align:center; font-size:.78rem; margin-top:18px; }
-    .modal-backdrop { display:none; position:fixed; inset:0; background:rgba(20,25,20,.38); padding:20px; z-index:5; align-items:center; justify-content:center; }
-    .modal-backdrop.open { display:flex; }
-    .modal { width:min(440px,100%); background:white; border-radius:20px; padding:24px; box-shadow:var(--shadow); }
-    .modal h2 { margin:0 0 10px; }
-    .modal p, .modal li { color:var(--muted); line-height:1.55; font-size:.92rem; }
-    .modal-close { float:right; }
-    footer { text-align:center; color:#a0a59c; font-size:.75rem; margin-top:30px; }
-    @media(max-width:460px) {
-      .shell { width:calc(100% - 22px); padding-top:17px; }
-      header { margin-bottom:27px; }
-      .entry-row { flex-direction:column; }
-      .primary { padding:14px; }
-      .tools { align-items:flex-start; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f7f2">
+<title>Overlap — Daily Word Chain</title>
+<style>
+:root{--bg:#f7f7f2;--paper:#fff;--ink:#20231f;--muted:#777d73;--line:#e5e7df;--green:#347a54;--soft:#e8f2e9;--red:#b84c45}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+button,input{font:inherit}.shell{width:min(720px,calc(100% - 30px));margin:auto;padding:25px 0 45px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:35px}.brand{font-size:1.35rem;font-weight:850;letter-spacing:-.06em}.brand span{color:var(--green)}
+.actions{display:flex;gap:8px}.icon-btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;cursor:pointer}
+.intro{text-align:center;margin-bottom:25px}.eyebrow{color:var(--green);text-transform:uppercase;letter-spacing:.15em;font-size:.72rem;font-weight:800}
+h1{margin:8px 0;font-size:clamp(2.2rem,8vw,3.4rem);letter-spacing:-.075em}.subtitle{color:var(--muted);margin:0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,30px);box-shadow:0 12px 35px #1f271e0b}
+.endpoints{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-bottom:22px}.endpoint{border:1px solid var(--line);border-radius:16px;padding:14px 8px;text-align:center;min-width:0}
+.endpoint small{display:block;color:var(--muted);font-size:.68rem;font-weight:800;letter-spacing:.12em;margin-bottom:6px}.endpoint strong{font-size:clamp(1.1rem,4vw,1.55rem);letter-spacing:.04em;overflow-wrap:anywhere}.arrow{color:var(--green);font-size:1.3rem;font-weight:800}
+.instruction{text-align:center;color:var(--muted);font-size:.9rem;line-height:1.5;max-width:450px;margin:0 auto 20px}
+.chain{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;min-height:54px;margin-bottom:20px}.chip{border:1px solid var(--line);background:#fbfcf9;border-radius:11px;padding:10px 12px;font-weight:800;letter-spacing:.045em}.chip.current{background:var(--soft);border-color:#c6ddc9}.chain-arrow{color:#a4aa9f;font-weight:700}
+.entry{display:flex;gap:9px}input{min-width:0;flex:1;border:1.5px solid var(--line);border-radius:13px;padding:14px 15px;outline:none;text-transform:uppercase;font-weight:750;letter-spacing:.08em;color:var(--ink)}
+input:focus{border-color:var(--green);box-shadow:0 0 0 3px #347a541a}.primary{border:0;border-radius:13px;padding:0 20px;background:var(--green);color:#fff;font-weight:800;cursor:pointer}.primary:disabled{opacity:.45;cursor:not-allowed}
+.feedback{min-height:25px;text-align:center;margin:12px 0 0;font-size:.86rem;color:var(--muted)}.feedback.error{color:var(--red)}.feedback.success{color:var(--green);font-weight:700}
+.tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:17px}.text-btn{border:0;background:transparent;color:var(--green);font-weight:750;cursor:pointer;padding:8px 0}.text-btn:disabled{color:#aeb5aa;cursor:not-allowed}.hint-count{color:var(--muted);font-size:.78rem}
+.result{display:none;margin-top:18px;padding:17px;border-radius:15px;background:var(--soft);text-align:center}.result.show{display:block}.result h2{margin:0 0 5px}.result p{color:#4f6855;margin:0 0 13px;font-size:.9rem}.secondary{border:1px solid #c6ddc9;border-radius:11px;background:#fff;padding:10px 14px;color:var(--green);font-weight:800;cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}.stat{text-align:center;padding:14px 6px;border:1px solid var(--line);border-radius:14px;background:#fff}.stat strong{display:block;font-size:1.45rem}.stat span{display:block;color:var(--muted);font-size:.7rem;margin-top:3px}
+.below,footer{text-align:center;color:#a0a59c;font-size:.78rem;margin-top:18px}.modal-backdrop{display:none;position:fixed;inset:0;background:#14191461;padding:20px;z-index:5;align-items:center;justify-content:center}.modal-backdrop.open{display:flex}.modal{width:min(440px,100%);background:#fff;border-radius:20px;padding:24px}.modal h2{margin:0 0 10px}.modal p,.modal li{color:var(--muted);line-height:1.55;font-size:.92rem}.close{float:right}
+@media(max-width:460px){.shell{width:calc(100% - 22px);padding-top:17px}header{margin-bottom:27px}.entry{flex-direction:column}.primary{padding:14px}.tools{align-items:flex-start}}
+</style>
 </head>
 <body>
-  <main class="shell">
-    <header>
-      <div class="brand">over<span>lap</span></div>
-      <div class="header-actions">
-        <button class="icon-btn" id="helpBtn" aria-label="How to play">How to play</button>
-        <button class="icon-btn" id="statsBtn" aria-label="Statistics">Stats</button>
-      </div>
-    </header>
-
-    <section class="intro">
-      <div class="eyebrow" id="dateLabel">DAILY WORD GAME</div>
-      <h1>Make the connection.</h1>
-      <p class="subtitle">One word leads to another. How few steps can you use?</p>
-    </section>
-
-    <section class="panel" aria-label="Daily puzzle">
-      <div class="endpoints">
-        <div class="endpoint"><small>START</small><strong id="startWord">SING</strong></div>
-        <div class="arrow">→</div>
-        <div class="endpoint"><small>FINISH</small><strong id="targetWord">THORN</strong></div>
-      </div>
-      <p class="instruction">Build a chain of real words. The last letters of each word must overlap with the first letters of the next word (at least 2 letters).</p>
-      <div class="chain" id="chain" aria-live="polite"></div>
-      <form id="guessForm">
-        <div class="entry-row">
-          <input id="guessInput" type="text" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="ENTER A WORD" aria-label="Your next word">
-          <button class="primary" id="addBtn" type="submit">Add word</button>
-        </div>
-      </form>
-      <p class="feedback" id="feedback" aria-live="polite">Start by finding a word that overlaps with SING.</p>
-      <div class="tools">
-        <button class="text-btn" id="hintBtn">Get a hint</button>
-        <span class="hint-count" id="hintCount">Hints used: 0</span>
-        <button class="text-btn" id="resetBtn">Restart</button>
-      </div>
-      <div class="result" id="result">
-        <h2>Chain complete!</h2>
-        <p id="resultText">You connected the words.</p>
-        <button class="secondary" id="shareBtn">Share result</button>
-      </div>
-    </section>
-
-    <section class="stats" aria-label="Your statistics">
-      <div class="stat"><strong id="playedStat">0</strong><span>PLAYED</span></div>
-      <div class="stat"><strong id="streakStat">0</strong><span>CURRENT STREAK</span></div>
-      <div class="stat"><strong id="bestStat">0</strong><span>BEST STREAK</span></div>
-    </section>
-    <p class="below">A new word connection every day · Puzzle changes at midnight UTC</p>
-    <footer>OVERLAP · A daily word-chain experiment</footer>
-  </main>
-
-  <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-    <div class="modal">
-      <button class="icon-btn modal-close" data-close="helpModal">Close</button>
-      <h2 id="helpTitle">How to play</h2>
-      <p>Connect the START word to the FINISH word by adding words in between.</p>
-      <ul>
-        <li>At least the last 2 letters of your current word must match the first 2 letters of your next word.</li>
-        <li>You can use a longer overlap, too.</li>
-        <li>When your chain reaches the FINISH word, you win.</li>
-        <li>Try to solve it in as few words and hints as possible.</li>
-      </ul>
-      <p><strong>Example:</strong> SING → INGOT works because both words share “ING”.</p>
-    </div>
-  </div>
-  <div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
-    <div class="modal">
-      <button class="icon-btn modal-close" data-close="statsModal">Close</button>
-      <h2 id="statsTitle">Your statistics</h2>
-      <p id="statsDetails">Your game stats are saved on this device.</p>
-    </div>
-  </div>
-
+<main class="shell">
+<header><div class="brand">over<span>lap</span></div><div class="actions"><button class="icon-btn" id="helpBtn">How to play</button><button class="icon-btn" id="statsBtn">Stats</button></div></header>
+<section class="intro"><div class="eyebrow" id="dateLabel">DAILY WORD GAME</div><h1>Make the connection.</h1><p class="subtitle">One word leads to another. How few steps can you use?</p></section>
+<section class="panel" aria-label="Daily puzzle">
+<div class="endpoints"><div class="endpoint"><small>START</small><strong id="startWord">SING</strong></div><div class="arrow">→</div><div class="endpoint"><small>FINISH</small><strong id="targetWord">THORN</strong></div></div>
+<p class="instruction">Build a chain of real English words. The ending of each word must overlap with the beginning of the next by at least 2 consecutive letters.</p>
+<div class="chain" id="chain" aria-live="polite"></div>
+<form id="guessForm"><div class="entry"><input id="guessInput" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="ENTER A WORD" aria-label="Your next word"><button class="primary" id="addBtn" type="submit">Add word</button></div></form>
+<p class="feedback" id="feedback" aria-live="polite">Start by finding a word that overlaps with SING.</p>
+<div class="tools"><button class="text-btn" id="hintBtn">Get a hint</button><span class="hint-count" id="hintCount">Hints used: 0</span><button class="text-btn" id="resetBtn">Restart</button></div>
+<div class="result" id="result"><h2>Chain complete!</h2><p id="resultText">You connected the words.</p><button class="secondary" id="shareBtn">Share result</button></div>
+</section>
+<section class="stats"><div class="stat"><strong id="playedStat">0</strong><span>PLAYED</span></div><div class="stat"><strong id="streakStat">0</strong><span>CURRENT STREAK</span></div><div class="stat"><strong id="bestStat">0</strong><span>BEST STREAK</span></div></section>
+<p class="below">A new word connection every day · Puzzle changes at midnight UTC</p><footer>OVERLAP · A daily word-chain experiment</footer>
+</main>
+<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against an English dictionary.</li><li>At least the last 2 letters of your current word must match the first 2 letters of your next word.</li><li>Longer overlaps are allowed, too.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Try to solve it in as few words and hints as possible.</li></ul><p><strong>Example:</strong> SING → INGOT shares “ING”.</p><p>Dictionary lookup uses the free Dictionary API. Internet access is required to validate words.</p></div></div>
+<div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="statsModal">Close</button><h2>Your statistics</h2><p id="statsDetails">Stats are saved in this browser.</p></div></div>
 <script>
 (() => {
-  // Curated daily puzzle paths. Players can discover their own valid chains.
+  // The daily challenge sets only its start and target. Any dictionary-valid path can win.
   const puzzles = [
-    { start: "SING", target: "THORN", solution: ["INGOT", "GOTH"] },
-    { start: "PLANE", target: "DYNAMIC", solution: ["NECTAR", "TARDY"] },
-    { start: "START", target: "USUAL", solution: ["ARTIST", "ISTHMUS"] },
-    { start: "CANDLE", target: "ERODE", solution: ["LEAF", "AFTER"] },
-    { start: "MARKET", target: "ERODE", solution: ["ETHER"] },
-    { start: "GARDEN", target: "ERODE", solution: ["ENTER"] },
-    { start: "POCKET", target: "ERODE", solution: ["ETHER"] }
+    {start:"SING",target:"THORN"},
+    {start:"PLANE",target:"DYNAMIC"},
+    {start:"START",target:"USUAL"},
+    {start:"CANDLE",target:"ERODE"},
+    {start:"MARKET",target:"ERODE"},
+    {start:"GARDEN",target:"ERODE"},
+    {start:"POCKET",target:"ERODE"}
   ];
-  const DAY_MS = 86400000;
-  const anchor = Date.UTC(2026, 11, 15);
-  const today = new Date();
-  const utcDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-  const dayNumber = Math.floor((utcDate.getTime() - anchor) / DAY_MS);
-  const puzzleIndex = ((dayNumber % puzzles.length) + puzzles.length) % puzzles.length;
-  const puzzle = puzzles[puzzleIndex];
-  const dateKey = utcDate.toISOString().slice(0, 10);
+  const DAY=86400000, anchor=Date.UTC(2026,11,15);
+  const now=new Date(), utc=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+  const dayNo=Math.floor((utc.getTime()-anchor)/DAY), index=((dayNo%puzzles.length)+puzzles.length)%puzzles.length;
+  const puzzle=puzzles[index], dateKey=utc.toISOString().slice(0,10), $=id=>document.getElementById(id);
+  const storageKey="overlap-game-v2";
+  let data={stats:{played:0,wins:0,streak:0,best:0,lastPlayed:null},days:{}};
+  try { data=Object.assign(data,JSON.parse(localStorage.getItem(storageKey))||{}); } catch {}
+  data.stats ||= {played:0,wins:0,streak:0,best:0,lastPlayed:null}; data.days ||= {};
+  const saved=data.days[dateKey]||{};
+  let words=saved.words?[...saved.words]:[puzzle.start], hints=saved.hints||0, won=!!saved.won, busy=false;
 
-  const $ = id => document.getElementById(id);
-  const storageKey = "overlap-game-v1";
-  let data;
-  try { data = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { data = {}; }
-  data.stats ||= { played: 0, wins: 0, streak: 0, best: 0, lastPlayed: null };
-  data.days ||= {};
-  let saved = data.days[dateKey] || null;
-  let words = saved?.words ? [...saved.words] : [puzzle.start];
-  let hints = saved?.hints || 0;
-  let won = !!saved?.won;
-
-  function save() {
-    data.days[dateKey] = { words, hints, won };
-    localStorage.setItem(storageKey, JSON.stringify(data));
-    renderStats();
+  function save(){data.days[dateKey]={...data.days[dateKey],words,hints,won};localStorage.setItem(storageKey,JSON.stringify(data));renderStats();}
+  function overlap(a,b){for(let n=Math.min(a.length,b.length);n>=2;n--)if(a.slice(-n)===b.slice(0,n))return n;return 0;}
+  function feedback(msg,type=""){ $("feedback").textContent=msg; $("feedback").className="feedback "+type; }
+  function renderChain(){
+    const box=$("chain");box.replaceChildren();
+    words.forEach((word,i)=>{if(i){const arrow=document.createElement("span");arrow.className="chain-arrow";arrow.textContent="→";box.appendChild(arrow);}
+      const chip=document.createElement("span");chip.className="chip"+(i===words.length-1?" current":"");chip.textContent=word;box.appendChild(chip);});
+    $("guessInput").disabled=won||busy;$("addBtn").disabled=won||busy;$("hintBtn").disabled=won||hints>=3;
+    $("hintCount").textContent="Hints used: "+hints;$("result").classList.toggle("show",won);
+    if(won){$("resultText").textContent=`Solved in ${words.length-1} connection${words.length===2?"":"s"} and ${hints} hint${hints===1?"":"s"}.`;feedback("Nicely connected!","success");}
   }
-  function overlap(a, b) {
-    const max = Math.min(a.length, b.length);
-    for (let n = max; n >= 2; n--) {
-      if (a.slice(-n) === b.slice(0, n)) return n;
-    }
-    return 0;
+  function renderStats(){const s=data.stats;$("playedStat").textContent=s.played;$("streakStat").textContent=s.streak;$("bestStat").textContent=s.best;$("statsDetails").textContent=`Played: ${s.played} · Wins: ${s.wins} · Current streak: ${s.streak} · Best streak: ${s.best}. Stats are stored in this browser.`;}
+  function finish(){
+    if(won)return;won=true;const s=data.stats;
+    if(data.days[dateKey]?.counted!==true){s.played++;s.wins++;const yesterday=new Date(utc.getTime()-DAY).toISOString().slice(0,10);s.streak=s.lastPlayed===yesterday?s.streak+1:1;s.best=Math.max(s.best,s.streak);s.lastPlayed=dateKey;}
+    save();data.days[dateKey].counted=true;localStorage.setItem(storageKey,JSON.stringify(data));renderChain();
   }
-  function setFeedback(message, type = "") {
-    $("feedback").textContent = message;
-    $("feedback").className = "feedback " + type;
+  async function isDictionaryWord(word){
+    // Dictionary API reports entries for standard English headwords. Some proper nouns,
+    // inflections, slang, and regional words may not be included.
+    const url="https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word.toLowerCase());
+    const response=await fetch(url,{method:"GET"});
+    if(response.status===404)return false;
+    if(!response.ok)throw new Error("Dictionary service is temporarily unavailable.");
+    const entries=await response.json();return Array.isArray(entries)&&entries.length>0;
   }
-  function renderChain() {
-    const el = $("chain");
-    el.innerHTML = "";
-    words.forEach((word, i) => {
-      if (i) {
-        const arrow = document.createElement("span");
-        arrow.className = "chain-arrow";
-        arrow.textContent = "→";
-        el.appendChild(arrow);
-      }
-      const chip = document.createElement("span");
-      chip.className = "word-chip" + (i === words.length - 1 ? " current" : "");
-      chip.textContent = word;
-      el.appendChild(chip);
-    });
-    $("guessInput").disabled = won;
-    $("addBtn").disabled = won;
-    $("hintBtn").disabled = won || hints >= puzzle.solution.length;
-    $("hintCount").textContent = "Hints used: " + hints;
-    $("result").classList.toggle("show", won);
-    if (won) {
-      $("resultText").textContent = `You used ${words.length - 1} connection${words.length === 2 ? "" : "s"} and ${hints} hint${hints === 1 ? "" : "s"}.`;
-      setFeedback("Nicely connected!", "success");
-    }
+  async function submit(event){
+    event.preventDefault();if(won||busy)return;
+    const word=$("guessInput").value.trim().toUpperCase().replace(/[^A-Z]/g,"");$("guessInput").value="";
+    if(!word)return feedback("Enter a word first.","error");
+    if(word===words[words.length-1])return feedback("Choose a different word.","error");
+    const amount=overlap(words[words.length-1],word);
+    if(!amount)return feedback("No overlap. The last 2+ letters must match the start of your word.","error");
+    busy=true;renderChain();feedback(`Checking “${word}” in the dictionary…`);
+    try{
+      const valid=await isDictionaryWord(word);
+      if(!valid){feedback(`“${word}” wasn't found in the English dictionary. Try another word.`,"error");return;}
+      words.push(word);save();
+      if(word===puzzle.target)finish();
+      else{feedback(`Valid word! ${amount} letters overlap. Now connect ${word} to the finish word.`);renderChain();}
+    }catch(error){feedback("Couldn't reach the dictionary. Check your connection and try again.","error");}
+    finally{busy=false;renderChain();}
   }
-  function renderStats() {
-    const s = data.stats;
-    $("playedStat").textContent = s.played;
-    $("streakStat").textContent = s.streak;
-    $("bestStat").textContent = s.best;
-    $("statsDetails").textContent = `Played: ${s.played} · Wins: ${s.wins} · Current streak: ${s.streak} · Best streak: ${s.best}. Stats are stored in this browser.`;
-  }
-  function finish() {
-    if (won) return;
-    won = true;
-    const s = data.stats;
-    if (data.days[dateKey]?.counted !== true) {
-      s.played++;
-      s.wins++;
-      const yesterday = new Date(utcDate.getTime() - DAY_MS).toISOString().slice(0, 10);
-      s.streak = s.lastPlayed === yesterday ? s.streak + 1 : 1;
-      s.best = Math.max(s.best, s.streak);
-      s.lastPlayed = dateKey;
-    }
-    save();
-    data.days[dateKey].counted = true;
-    localStorage.setItem(storageKey, JSON.stringify(data));
+  function hint(){
+    if(won||hints>=3)return;
+    // Hints are intentionally generic and do not reveal a fixed solution path.
+    hints++;save();feedback(["Try thinking of a compound word or familiar phrase.","Look for a word that begins with the ending sound/letters of your current word.","Try a common word with a longer letter overlap."][hints-1]);
     renderChain();
   }
-  function submitWord(event) {
-    event.preventDefault();
-    if (won) return;
-    const word = $("guessInput").value.trim().toUpperCase().replace(/[^A-Z]/g, "");
-    $("guessInput").value = "";
-    if (!word) return setFeedback("Enter a word first.", "error");
-    if (word === words[words.length - 1]) return setFeedback("Choose a different word.", "error");
-    const amount = overlap(words[words.length - 1], word);
-    if (!amount) return setFeedback("No overlap. The last 2+ letters must match the start of your word.", "error");
-    words.push(word);
-    save();
-    if (word === puzzle.target) {
-      finish();
-    } else {
-      setFeedback(`Good connection! ${amount} letters overlap. Now connect ${word} to the finish word.`);
-      renderChain();
-    }
+  function restart(){if(won)return;words=[puzzle.start];hints=0;save();renderChain();feedback(`Fresh start. Find a valid word overlapping with ${puzzle.start}.`);}
+  function share(){
+    const result=`OVERLAP · ${dateKey}\\n${won?`Solved in ${words.length-1} connections`:"Not solved"} · ${hints} hints\\n${words.map(()=> "🟩").join(" ")}`;
+    if(navigator.share)navigator.share({title:"OVERLAP",text:result}).catch(()=>{});
+    else if(navigator.clipboard)navigator.clipboard.writeText(result).then(()=>feedback("Result copied to clipboard.","success")).catch(()=>feedback("Take a screenshot to share your result."));
+    else feedback("Take a screenshot to share your result.");
   }
-  function useHint() {
-    if (won || hints >= puzzle.solution.length) return;
-    const next = puzzle.solution[hints];
-    hints++;
-    $("guessInput").value = next;
-    setFeedback(`Hint ${hints}: try ${next}. Press “Add word” to use it.`);
-    save();
-    renderChain();
-    $("guessInput").focus();
-  }
-  function restart() {
-    if (won) return;
-    words = [puzzle.start];
-    hints = 0;
-    save();
-    renderChain();
-    setFeedback(`Fresh start. Find a word that overlaps with ${puzzle.start}.`);
-  }
-  function share() {
-    const score = `OVERLAP · ${dateKey}\n${won ? `Solved in ${words.length - 1} connections` : "Not solved"} · ${hints} hints\n${words.map(() => "🟩").join(" ")}`;
-    if (navigator.share) navigator.share({ title: "OVERLAP", text: score }).catch(() => {});
-    else if (navigator.clipboard) {
-      navigator.clipboard.writeText(score).then(() => setFeedback("Result copied to clipboard.", "success"))
-        .catch(() => setFeedback("Couldn't copy automatically. You can screenshot your result."));
-    } else setFeedback("Take a screenshot to share your result.");
-  }
-  function openModal(id) { $(id).classList.add("open"); }
-  function closeModal(id) { $(id).classList.remove("open"); }
-
-  $("startWord").textContent = puzzle.start;
-  $("targetWord").textContent = puzzle.target;
-  $("dateLabel").textContent = utcDate.toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric", timeZone:"UTC" }).toUpperCase();
-  $("guessForm").addEventListener("submit", submitWord);
-  $("hintBtn").addEventListener("click", useHint);
-  $("resetBtn").addEventListener("click", restart);
-  $("shareBtn").addEventListener("click", share);
-  $("helpBtn").addEventListener("click", () => openModal("helpModal"));
-  $("statsBtn").addEventListener("click", () => openModal("statsModal"));
-  document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
-  document.querySelectorAll(".modal-backdrop").forEach(modal => modal.addEventListener("click", e => {
-    if (e.target === modal) modal.classList.remove("open");
-  }));
-
-  renderChain();
-  renderStats();
-  if (!won) setFeedback(`Start by finding a word that overlaps with ${puzzle.start}.`);
+  $("startWord").textContent=puzzle.start;$("targetWord").textContent=puzzle.target;
+  $("dateLabel").textContent=utc.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}).toUpperCase();
+  $("guessForm").addEventListener("submit",submit);$("hintBtn").addEventListener("click",hint);$("resetBtn").addEventListener("click",restart);$("shareBtn").addEventListener("click",share);
+  $("helpBtn").addEventListener("click",()=>$("helpModal").classList.add("open"));$("statsBtn").addEventListener("click",()=>$("statsModal").classList.add("open"));
+  document.querySelectorAll("[data-close]").forEach(btn=>btn.addEventListener("click",()=>$ (btn.dataset.close).classList.remove("open")));
+  document.querySelectorAll(".modal-backdrop").forEach(modal=>modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.remove("open");}));
+  renderChain();renderStats();if(!won)feedback(`Start by finding a valid word that overlaps with ${puzzle.start}.`);
 })();
 </script>
 </body>
