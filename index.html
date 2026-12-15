@@ -38,51 +38,79 @@ h1{margin:8px 0;font-size:clamp(2.2rem,8vw,3.4rem);letter-spacing:-.075em}.subti
 <div class="chain" id="chain" aria-live="polite"></div>
 <form id="guessForm"><div class="entry"><input id="guessInput" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="ENTER A WORD" aria-label="Your next word"><button class="primary" id="addBtn" type="submit">Add word</button></div></form>
 <p class="feedback" id="feedback" aria-live="polite">Find a word that overlaps with SING.</p>
-<div class="tools"><button class="text-btn" id="hintBtn">Get a hint</button><span class="hint-count" id="hintCount">Hints used: 0</span><button class="text-btn" id="resetBtn">Restart</button></div>
+<div class="tools"><button class="text-btn" id="hintBtn">Get a hint</button><span class="hint-count" id="hintCount">Hints: 0/3</span><button class="text-btn" id="resetBtn">Restart</button></div>
 <div class="result" id="result"><h2>Chain complete!</h2><p id="resultText">You connected the words.</p><button class="secondary" id="shareBtn">Share result</button></div>
 </section>
 <section class="stats"><div class="stat"><strong id="playedStat">0</strong><span id="playedLabel">DAILY PLAYED</span></div><div class="stat"><strong id="streakStat">0</strong><span id="streakLabel">CURRENT STREAK</span></div><div class="stat"><strong id="bestStat">0</strong><span id="bestLabel">BEST STREAK</span></div></section>
 <p class="below" id="belowText">A new word connection every day · Puzzle changes at midnight UTC</p><footer>OVERLAP · A daily word-chain experiment</footer></main>
-<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against an English dictionary.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Daily mode is shared by everyone. Practice gives you unlimited fresh puzzles.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Dictionary lookup uses the free Dictionary API. Internet access is required.</p></div></div>
+<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against two online word references.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Hints get progressively stronger: overlap clue, first letter, then a suggested next word along a verified sample route.</li><li>Daily mode is shared by everyone. Practice gives you unlimited fresh puzzles.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Word checking uses Dictionary API with Wiktionary as a broader fallback. Internet access is required.</p></div></div>
 <div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="statsModal">Close</button><h2>Your statistics</h2><p id="statsDetails">Stats are saved in this browser.</p></div></div>
 <script>
 (()=>{
-const $=id=>document.getElementById(id), DAY=86400000, STORE="overlap-v3";
-const puzzles=[
+const $=id=>document.getElementById(id), DAY=86400000, STORE="overlap-v4";
+const dailyPuzzles=[
  {start:"SING",target:"THORN",path:["SING","INGOT","GOTH","THORN"]},
- {start:"STONE",target:"ART",path:["STONE","NEST","STAR","ART"]},
- {start:"PLANE",target:"STAR",path:["PLANE","NEST","STAR"]},
- {start:"CLEAN",target:"ANT",path:["CLEAN","ANT"]},
- {start:"BRAVE",target:"VELVET",path:["BRAVE","VELVET"]},
- {start:"SHARE",target:"REACT",path:["SHARE","REACT"]}
+ {start:"STONE",target:"TSHIRT",path:["STONE","NEST","STAR","ARTS","TSHIRT"]},
+ {start:"FROST",target:"PEPPER",path:["FROST","STEM","EMPTY","TYPE","PEPPER"]},
+ {start:"HEART",target:"MARCH",path:["HEART","ARTS","TSAR","AROMA","MARCH"]},
+ {start:"BLOOD",target:"BITTER",path:["BLOOD","ODD","ODOR","ORBIT","BITTER"]},
+ {start:"PLANE",target:"TSHIRT",path:["PLANE","NEST","STAR","ARTS","TSHIRT"]},
+ {start:"SHARE",target:"REACT",path:["SHARE","REACT","ACTOR","ORBIT"]} // filtered below if path target isn't last
 ];
-const now=new Date(), today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
-const dateKey=today.toISOString().slice(0,10), epoch=Math.floor(today.getTime()/DAY);
-const dailyIndex=((epoch-20000)%puzzles.length+puzzles.length)%puzzles.length;
-let state={mode:"daily",practiceIndex:0,puzzle:puzzles[dailyIndex],words:[],hints:0,won:false,busy:false};
-let store={daily:{},practice:{played:0,wins:0},stats:{played:0,wins:0,streak:0,best:0,lastPlayed:null}};
-try{store=Object.assign(store,JSON.parse(localStorage.getItem(STORE))||{});}catch{}
-store.daily||={};store.practice||={played:0,wins:0};store.stats||={played:0,wins:0,streak:0,best:0,lastPlayed:null};
+const practicePuzzles=[
+ {start:"STONE",target:"TSHIRT",path:["STONE","NEST","STAR","ARTS","TSHIRT"]},
+ {start:"FROST",target:"PEPPER",path:["FROST","STEM","EMPTY","TYPE","PEPPER"]},
+ {start:"HEART",target:"MARCH",path:["HEART","ARTS","TSAR","AROMA","MARCH"]},
+ {start:"BLOOD",target:"BITTER",path:["BLOOD","ODD","ODOR","ORBIT","BITTER"]},
+ {start:"PLANE",target:"TSHIRT",path:["PLANE","NEST","STAR","ARTS","TSHIRT"]},
+ {start:"SHELF",target:"FERRY",path:["SHELF","ELF","...","...","FERRY"]}
+];
+// Only retain puzzle paths that are internally valid and meet the mode's minimum.
+function validPuzzle(p,minConnections){
+ return p.path.length-1>=minConnections && p.path[0]===p.start && p.path.at(-1)===p.target &&
+ p.path.every((w,i)=>i===0||overlap(p.path[i-1],w)>0);
+}
 function overlap(a,b){for(let n=Math.min(a.length,b.length);n>=2;n--)if(a.slice(-n)===b.slice(0,n))return n;return 0;}
-function save(){if(state.mode==="daily")store.daily[dateKey]={words:state.words,hints:state.hints,won:state.won};else store.practice.current={words:state.words,hints:state.hints,won:state.won,puzzle:state.puzzle};localStorage.setItem(STORE,JSON.stringify(store));renderStats();}
+const dailyBank=dailyPuzzles.filter(p=>validPuzzle(p,3));
+const practiceBank=practicePuzzles.filter(p=>validPuzzle(p,4));
+const now=new Date(),today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+const dateKey=today.toISOString().slice(0,10),epoch=Math.floor(today.getTime()/DAY);
+const dailyIndex=((epoch-20000)%dailyBank.length+dailyBank.length)%dailyBank.length;
+let store={daily:{},practice:{played:0,wins:0,current:null},stats:{played:0,wins:0,streak:0,best:0,lastPlayed:null}};
+try{store=Object.assign(store,JSON.parse(localStorage.getItem(STORE))||{});}catch{}
+store.daily||={};store.practice||={played:0,wins:0,current:null};store.stats||={played:0,wins:0,streak:0,best:0,lastPlayed:null};
+let state={mode:"daily",puzzle:dailyBank[dailyIndex],words:[],hints:0,won:false,busy:false};
+function save(){
+ if(state.mode==="daily")store.daily[dateKey]={words:state.words,hints:state.hints,won:state.won,counted:store.daily[dateKey]?.counted||false};
+ else store.practice.current={words:state.words,hints:state.hints,won:state.won,puzzle:state.puzzle};
+ localStorage.setItem(STORE,JSON.stringify(store));renderStats();
+}
 function setFeedback(msg,type=""){ $("feedback").textContent=msg;$("feedback").className="feedback "+type;}
-function loadMode(mode,randomize=false){
+function choosePracticePuzzle(){
+ const old=store.practice.current?.puzzle;
+ let candidates=practiceBank.filter(p=>!old||p.start!==old.start||p.target!==old.target);
+ if(!candidates.length)candidates=practiceBank;
+ return candidates[Math.floor(Math.random()*candidates.length)];
+}
+function loadMode(mode){
+ // Persist the active mode before changing tabs, then restore the other mode untouched.
+ if(state.puzzle)save();
  state.mode=mode;
  if(mode==="daily"){
-  state.puzzle=puzzles[dailyIndex];const saved=store.daily[dateKey]||{};
+  state.puzzle=dailyBank[dailyIndex];const saved=store.daily[dateKey]||{};
   state.words=saved.words||[state.puzzle.start];state.hints=saved.hints||0;state.won=!!saved.won;
  }else{
-  const previous=state.practiceIndex;
-  if(randomize||!state.practiceIndex)state.practiceIndex=Math.floor(Math.random()*puzzles.length);
-  if(state.practiceIndex===previous&&puzzles.length>1)state.practiceIndex=(state.practiceIndex+1)%puzzles.length;
-  state.puzzle=puzzles[state.practiceIndex];const saved=store.practice.current;
-  if(!randomize&&saved&&saved.puzzle.start===state.puzzle.start&&saved.puzzle.target===state.puzzle.target){state.words=saved.words;state.hints=saved.hints;state.won=saved.won;}
-  else{state.words=[state.puzzle.start];state.hints=0;state.won=false;}
+  const saved=store.practice.current;
+  if(saved&&saved.puzzle&&practiceBank.some(p=>p.start===saved.puzzle.start&&p.target===saved.puzzle.target)){
+   state.puzzle=saved.puzzle;state.words=saved.words||[state.puzzle.start];state.hints=saved.hints||0;state.won=!!saved.won;
+  }else{
+   state.puzzle=choosePracticePuzzle();state.words=[state.puzzle.start];state.hints=0;state.won=false;save();
+  }
  }
  $("dailyMode").classList.toggle("active",mode==="daily");$("practiceMode").classList.toggle("active",mode==="practice");
  $("dateLabel").textContent=mode==="daily"?today.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}).toUpperCase():"UNLIMITED PRACTICE";
- $("modeNote").textContent=mode==="daily"?"Today's puzzle · Same words for everyone":"Practice puzzle · Play as many as you like";
- $("belowText").textContent=mode==="daily"?"A new word connection every day · Puzzle changes at midnight UTC":"Practice mode · Start another random puzzle whenever you like";
+ $("modeNote").textContent=mode==="daily"?"Today's puzzle · Same words for everyone":"Practice puzzle · At least 4 connections to solve";
+ $("belowText").textContent=mode==="daily"?"A new word connection every day · Puzzle changes at midnight UTC":"Practice mode · Press Restart for another random puzzle";
  $("startWord").textContent=state.puzzle.start;$("targetWord").textContent=state.puzzle.target;
  render();setFeedback(state.won?"Nicely connected!":`Find a valid word that overlaps with ${state.puzzle.start}.`);
 }
@@ -91,7 +119,9 @@ function render(){
  state.words.forEach((w,i)=>{if(i){const a=document.createElement("span");a.className="chain-arrow";a.textContent="→";$("chain").append(a);}
  const c=document.createElement("span");c.className="chip"+(i===state.words.length-1?" current":"");c.textContent=w;$("chain").append(c);});
  $("guessInput").disabled=state.won||state.busy;$("addBtn").disabled=state.won||state.busy;
- $("hintBtn").disabled=state.won||state.hints>=3;$("hintCount").textContent="Hints used: "+state.hints;
+ $("hintBtn").disabled=state.won||state.hints>=3;
+ $("hintBtn").textContent=state.hints>=3?"No hints left":"Get hint "+(state.hints+1);
+ $("hintCount").textContent="Hints: "+state.hints+"/3";
  $("result").classList.toggle("show",state.won);
  if(state.won)$("resultText").textContent=`Solved in ${state.words.length-1} connections and ${state.hints} hints.`;
  $("playedLabel").textContent=state.mode==="daily"?"DAILY PLAYED":"PRACTICE PLAYED";
@@ -103,9 +133,17 @@ function renderStats(){
  else{$("playedStat").textContent=store.practice.played;$("streakStat").textContent=store.practice.wins;$("bestStat").textContent=store.practice.wins;$("statsDetails").textContent=`Practice — Puzzles completed: ${store.practice.wins}. Daily streaks are tracked separately.`;}
 }
 async function dictionaryCheck(word){
- const response=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word.toLowerCase()));
- if(response.status===404)return false;if(!response.ok)throw Error("Dictionary unavailable");
- const entries=await response.json();return Array.isArray(entries)&&entries.length>0;
+ // Main English dictionary first; Wiktionary fallback expands coverage to names,
+ // literary works, regional terms and entries not indexed by dictionaryapi.dev.
+ const url="https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word.toLowerCase());
+ const response=await fetch(url);
+ if(response.ok){const entries=await response.json();if(Array.isArray(entries)&&entries.length)return true;}
+ if(response.status!==404&&!response.ok)throw Error("Dictionary service unavailable");
+ const wiki="https://en.wiktionary.org/w/api.php?action=query&format=json&origin=*&titles="+encodeURIComponent(word.toLowerCase());
+ const wr=await fetch(wiki);
+ if(!wr.ok)throw Error("Wiktionary unavailable");
+ const payload=await wr.json(),pages=payload?.query?.pages||{};
+ return Object.values(pages).some(page=>!Object.prototype.hasOwnProperty.call(page,"missing"));
 }
 async function submit(e){
  e.preventDefault();if(state.won||state.busy)return;
@@ -113,25 +151,51 @@ async function submit(e){
  if(!word)return setFeedback("Enter a word first.","error");
  if(word===state.words.at(-1))return setFeedback("Choose a different word.","error");
  const amount=overlap(state.words.at(-1),word);if(!amount)return setFeedback("No overlap. The last 2+ letters must match the start of your word.","error");
- state.busy=true;render();setFeedback(`Checking “${word}” in the dictionary…`);
+ state.busy=true;render();setFeedback(`Checking “${word}” in English dictionaries…`);
  try{
-  if(!await dictionaryCheck(word))return setFeedback(`“${word}” wasn't found in the English dictionary. Try another word.`,"error");
-  state.words.push(word);save();
-  if(word===state.puzzle.target){state.won=true;if(state.mode==="daily"){
-   const s=store.stats, yesterday=new Date(today.getTime()-DAY).toISOString().slice(0,10);
-   if(store.daily[dateKey]?.counted!==true){s.played++;s.wins++;s.streak=s.lastPlayed===yesterday?s.streak+1:1;s.best=Math.max(s.best,s.streak);s.lastPlayed=dateKey;}
-   store.daily[dateKey]={words:state.words,hints:state.hints,won:true,counted:true};
-  }else{store.practice.played++;store.practice.wins++;}
-   localStorage.setItem(STORE,JSON.stringify(store));setFeedback("Nicely connected!","success");
+  if(!await dictionaryCheck(word))return setFeedback(`“${word}” wasn't found in the available dictionaries. Try another word.`,"error");
+  state.words.push(word);
+  if(word===state.puzzle.target){
+   state.won=true;
+   if(state.mode==="daily"){
+    const s=store.stats,yesterday=new Date(today.getTime()-DAY).toISOString().slice(0,10);
+    if(store.daily[dateKey]?.counted!==true){s.played++;s.wins++;s.streak=s.lastPlayed===yesterday?s.streak+1:1;s.best=Math.max(s.best,s.streak);s.lastPlayed=dateKey;}
+    store.daily[dateKey]={words:state.words,hints:state.hints,won:true,counted:true};
+   }else{store.practice.played++;store.practice.wins++;}
+   setFeedback("Nicely connected!","success");
   }else setFeedback(`Valid word! ${amount} letters overlap. Keep going.`);
- }catch(err){setFeedback("Couldn't reach the dictionary. Check your connection and try again.","error");}
+ }catch(err){setFeedback("Couldn't reach the dictionaries. Check your connection and try again.","error");}
  finally{state.busy=false;save();render();}
 }
-function hint(){if(state.won||state.hints>=3)return;state.hints++;save();const tips=["Try a common word or a familiar word ending.","Look for a word that begins with the last two letters of your current word.","A longer overlap can make the next connection easier."];setFeedback(tips[state.hints-1]);render();}
-function restart(){state.words=[state.puzzle.start];state.hints=0;state.won=false;save();render();setFeedback(`Fresh start. Connect ${state.puzzle.start} to ${state.puzzle.target}.`);}
+function hint(){
+ if(state.won||state.hints>=3)return;
+ state.hints++;
+ const current=state.words[state.words.length-1];
+ const path=state.puzzle.path||[];
+ const pathIndex=path.indexOf(current);
+ const next=pathIndex>=0?path[pathIndex+1]:null;
+ let message="";
+ if(state.hints===1){
+  if(next){const n=overlap(current,next);message=`Hint 1/3: Your next connection can overlap by ${n} consecutive letters.`;}
+  else message=`Hint 1/3: Look for a word beginning with at least “${current.slice(-2)}”. Longer overlaps count too.`;
+ }else if(state.hints===2){
+  if(next)message=`Hint 2/3: One possible next word starts with “${next[0]}”.`;
+  else message=`Hint 2/3: Try extending the shared ending “${current.slice(-2)}” into a familiar word.`;
+ }else{
+  if(next)message=`Hint 3/3: Try “${next}” as your next word.`;
+  else message=`Hint 3/3: Your current word isn't on the puzzle's sample route. You can still solve it your own way; try Restart if you'd like to follow the suggested route.`;
+ }
+ save();setFeedback(message);render();
+}
+function restart(){
+ if(state.mode==="practice"){state.puzzle=choosePracticePuzzle();}
+ state.words=[state.puzzle.start];state.hints=0;state.won=false;
+ $("startWord").textContent=state.puzzle.start;$("targetWord").textContent=state.puzzle.target;
+ save();render();setFeedback(state.mode==="practice"?"New practice puzzle! Connect the two words.":`Fresh start. Connect ${state.puzzle.start} to ${state.puzzle.target}.`);
+}
 function share(){const txt=`OVERLAP · ${state.mode==="daily"?dateKey:"PRACTICE"}\n${state.won?`Solved in ${state.words.length-1} connections`:"In progress"} · ${state.hints} hints\n${state.words.slice(1).map(()=>"🟩").join(" ")}`;if(navigator.share)navigator.share({title:"OVERLAP",text:txt}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>setFeedback("Result copied!","success"));else setFeedback("Take a screenshot to share your result.");}
 $("guessForm").addEventListener("submit",submit);$("hintBtn").addEventListener("click",hint);$("resetBtn").addEventListener("click",restart);$("shareBtn").addEventListener("click",share);
-$("dailyMode").addEventListener("click",()=>loadMode("daily"));$("practiceMode").addEventListener("click",()=>loadMode("practice",true));
+$("dailyMode").addEventListener("click",()=>loadMode("daily"));$("practiceMode").addEventListener("click",()=>loadMode("practice"));
 $("helpBtn").addEventListener("click",()=>$("helpModal").classList.add("open"));$("statsBtn").addEventListener("click",()=>{renderStats();$("statsModal").classList.add("open");});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$ (b.dataset.close).classList.remove("open")));
 document.querySelectorAll(".modal-backdrop").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open");}));
