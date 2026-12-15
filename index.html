@@ -70,7 +70,7 @@ function validPuzzle(p,minConnections){
  return p.path.length-1>=minConnections && p.path[0]===p.start && p.path.at(-1)===p.target &&
  p.path.every((w,i)=>i===0||overlap(p.path[i-1],w)>0);
 }
-function overlap(a,b){for(let n=Math.min(a.length,b.length);n>=2;n--)if(a.slice(-n)===b.slice(0,n))return n;return 0;}
+function overlap(a,b){if(typeof a!=="string"||typeof b!=="string")return 0;for(let n=Math.min(a.length,b.length);n>=2;n--)if(a.slice(-n)===b.slice(0,n))return n;return 0;}
 const dailyBank=dailyPuzzles.filter(p=>validPuzzle(p,3));
 const practiceBank=practicePuzzles.filter(p=>validPuzzle(p,4));
 const now=new Date(),today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
@@ -94,11 +94,13 @@ function choosePracticePuzzle(){
 }
 function loadMode(mode){
  // Persist the active mode before changing tabs, then restore the other mode untouched.
- if(state.puzzle)save();
+ // Save only an initialized game. On first load, words is empty;
+ // saving here would overwrite today's puzzle with an empty chain.
+ if(state.puzzle && state.words.length)save();
  state.mode=mode;
  if(mode==="daily"){
   state.puzzle=dailyBank[dailyIndex];const saved=store.daily[dateKey]||{};
-  state.words=saved.words||[state.puzzle.start];state.hints=saved.hints||0;state.won=!!saved.won;
+  state.words=Array.isArray(saved.words)&&saved.words.length?saved.words:[state.puzzle.start];state.hints=saved.hints||0;state.won=!!saved.won;
  }else{
   const saved=store.practice.current;
   if(saved&&saved.puzzle&&practiceBank.some(p=>p.start===saved.puzzle.start&&p.target===saved.puzzle.target)){
