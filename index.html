@@ -180,6 +180,12 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
 #leaderboardList .leader-row .you-tag{color:var(--purple-2);font-weight:800;margin-left:6px}
 #leaderboardNote{font-size:.75rem;margin:0 0 8px}
 
+
+#archiveList .archive-row,#myCustomPuzzles .custom-row,#friendsList .friend-row,#friendRequests .request-row,#friendSearchResults .search-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;margin-top:7px;border:1px solid var(--line);border-radius:11px;background:#100e1c}
+#archiveList .archive-row strong,#myCustomPuzzles strong,#friendsList strong,#friendRequests strong,#friendSearchResults strong{color:#e9ddff}
+#communityPanel input{text-transform:uppercase}#communityPanel #customTitle{text-transform:none;letter-spacing:0}
+#friendsPanel input{text-transform:none;letter-spacing:0}
+@media(max-width:520px){#communityPanel .entry,#friendsPanel .entry{flex-direction:column}#communityPanel .entry button,#friendsPanel .entry button{padding:13px}}
 </style></head><body>
 <main class="shell">
 <header><div class="brand">over<span>lap</span></div><div class="actions"><button class="icon-btn" id="helpBtn">How to play</button><button class="icon-btn" id="statsBtn">Stats</button></div></header>
@@ -195,6 +201,33 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
 <p class="feedback" id="feedback" aria-live="polite">Find a word that overlaps with SING.</p>
 <div class="tools"><button class="text-btn" id="hintBtn">Get a hint</button><span class="hint-count" id="hintCount">Hints: 0/3</span><button class="text-btn" id="resetBtn">Restart</button></div>
 <div class="result" id="result"><h2>Chain complete!</h2><p id="resultText">You connected the words.</p><button class="secondary" id="shareBtn">Share result</button></div>
+</section>
+
+<section class="panel" id="progressionPanel" style="margin-top:16px">
+ <div class="eyebrow">YOUR JOURNEY</div><h2 style="margin:6px 0 8px">Level & experience</h2>
+ <div class="profile-card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><strong id="xpLevelLabel">Level 1</strong><strong id="xpTotalLabel">0 XP</strong></div>
+ <div style="height:9px;background:#100e1c;border-radius:99px;overflow:hidden;margin-top:12px"><div id="xpProgress" style="height:100%;width:0%;background:linear-gradient(90deg,var(--purple),var(--purple-2));border-radius:99px"></div></div>
+ <p class="subtitle" id="xpNextLabel" style="font-size:.78rem;margin:8px 0 0">Earn XP by completing puzzles.</p></div>
+</section>
+<section class="panel" style="margin-top:16px" id="communityPanel">
+ <div class="eyebrow">MAKE YOUR OWN</div><h2 style="margin:6px 0 8px">Custom puzzle creator</h2>
+ <p class="subtitle" style="font-size:.84rem;margin-bottom:12px">Create a word-chain challenge and share it with the community.</p>
+ <div class="entry" style="margin-bottom:9px"><input id="customPath" maxlength="240" placeholder="WORD CHAIN: SING, INGOT, GOTH, THORN" aria-label="Comma-separated word chain"></div>
+ <div class="entry"><input id="customTitle" maxlength="48" placeholder="PUZZLE TITLE (OPTIONAL)"><button class="primary" id="saveCustomPuzzle" type="button">Create puzzle</button></div>
+ <p class="feedback" id="customFeedback" aria-live="polite"></p><div id="myCustomPuzzles" class="subtitle" style="font-size:.84rem;margin-top:8px">Sign in to save and publish your puzzles.</div><h3 style="margin:16px 0 6px;font-size:.95rem">Community puzzles</h3><div id="communityCustomPuzzles" class="subtitle" style="font-size:.84rem">Public puzzles will appear here.</div>
+ <div class="divider" style="height:1px;background:var(--line);margin:18px 0"></div>
+ <div class="eyebrow">PUZZLE ARCHIVE</div><h2 style="margin:6px 0 8px">Past daily puzzles</h2>
+ <p class="subtitle" style="font-size:.8rem">Replay recent daily start and finish pairs in Practice mode.</p>
+ <div class="entry" style="margin-top:10px"><select id="archiveDifficulty" aria-label="Archive difficulty" style="flex:1;border:1px solid var(--line);border-radius:12px;padding:10px;background:#100e1c;color:var(--ink)"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select><button class="secondary" id="loadArchive" type="button">Load archive</button></div>
+ <div id="archiveList" style="margin-top:10px"></div>
+</section>
+<section class="panel" id="friendsPanel" style="margin-top:16px">
+ <div class="eyebrow">YOUR PEOPLE</div><h2 style="margin:6px 0 8px">Friends</h2>
+ <p class="subtitle" style="font-size:.84rem">Find players by username and build your OVERLAP friend list.</p>
+ <div class="entry" style="margin-top:12px"><input id="friendSearchInput" maxlength="24" placeholder="SEARCH USERNAME"><button class="secondary" id="friendSearchBtn" type="button">Find</button></div>
+ <div id="friendSearchResults" class="subtitle" style="font-size:.84rem;margin-top:8px"></div>
+ <h3 style="margin:16px 0 6px;font-size:.95rem">Friend requests</h3><div id="friendRequests" class="subtitle" style="font-size:.84rem">Sign in to manage requests.</div>
+ <h3 style="margin:16px 0 6px;font-size:.95rem">Your friends</h3><div id="friendsList" class="subtitle" style="font-size:.84rem">Sign in to see your friends.</div>
 </section>
 
 <section class="panel" id="multiplayerPanel" style="margin-top:16px">
@@ -664,12 +697,13 @@ async function submit(e){
     const s=store.stats,yesterday=new Date(today.getTime()-DAY).toISOString().slice(0,10),day=store.daily[dateKey]||{};
     if(day.counted!==true){s.played++;s.wins++;s.streak=s.lastPlayed===yesterday?s.streak+1:1;s.best=Math.max(s.best,s.streak);s.lastPlayed=dateKey;day.counted=true;store.daily[dateKey]=day;const reward=unlockThemeForStreak(s.streak);if(reward)showReward(reward);if(signedInUser)persistDailyProgress(signedInUser);}
    }else{store.practice.played++;store.practice.wins++;}
+   if(signedInUser&&!(activeMatchId||activeChallengeId))await awardXP(state.mode==="daily"?"daily_win":"practice_win",state.mode+":"+(state.mode==="daily"?dateKey:state.puzzle.start+":"+state.puzzle.target+":"+Date.now()));
    if(activeMatchId&&supabaseClient&&signedInUser){
-    await submitMatchResult();
+    await submitMatchResult();await awardXP("multiplayer_win",activeMatchId);
    }else if(activeChallengeId&&supabaseClient&&signedInUser){
     const {error:scoreError}=await supabaseClient.rpc("submit_challenge_result",{p_challenge_id:activeChallengeId,p_moves:state.words.length-1});
     if(scoreError)challengeMessage("Puzzle solved, but score upload failed: "+scoreError.message,"error");
-    else{challengeMessage("Your challenge score was submitted!","success");refreshLeaderboard();activeChallengeId=null;localStorage.removeItem("overlap-active-challenge");}
+    else{challengeMessage("Your challenge score was submitted!","success");refreshLeaderboard();await awardXP("multiplayer_win",activeChallengeId);activeChallengeId=null;localStorage.removeItem("overlap-active-challenge");}
    }
    setFeedback("Nicely connected!","success");
   }else setFeedback(`Valid word! ${amount} letters overlap. Keep going.`);
@@ -739,7 +773,7 @@ function setAuthUI(user){
  $("signedInArea").style.display=user?"block":"none";
  $("multiplayerTools").style.display=user?"block":"none";
  $("accountLabel").textContent=user?`Signed in as ${user.user_metadata?.username||user.email}`:"";
- if(user){cloudMessage("You're connected to OVERLAP online.","success");refreshLeaderboard();syncDailyProgress(user);loadPlayerProfile(user);if(activeMatchId)restoreActiveMatch();}
+ if(user){cloudMessage("You're connected to OVERLAP online.","success");refreshLeaderboard();syncDailyProgress(user);loadPlayerProfile(user);refreshXP();loadMyCustomPuzzles();loadFriends();if(activeMatchId)restoreActiveMatch();}
 }
 async function initializeMultiplayer(){
  if(!supabaseClient){$("connectionStatus").textContent="Connection unavailable";cloudMessage("Supabase library could not load. Check your internet connection.");return;}
@@ -1035,6 +1069,25 @@ async function refreshLeaderboard(){
   return `<div class="leader-row${isMe?" is-current":""}"><strong>${i+1}. ${escapeHTML(row.username)}${isMe?'<span class="you-tag">YOU</span>':""}</strong><span>${scoreText}</span></div>`;
  }).join("");
 }
+
+function xpForLevel(level){return Math.max(0,(level-1)*100);}
+function levelFromXP(xp){return Math.floor(Math.max(0,xp)/100)+1;}
+function renderXP(xp=0){xp=Number(xp)||0;const level=levelFromXP(xp),base=xpForLevel(level),next=xpForLevel(level+1),pct=Math.max(0,Math.min(100,(xp-base)/(next-base)*100));
+ if($("xpLevelLabel"))$("xpLevelLabel").textContent="Level "+level;
+ if($("xpTotalLabel"))$("xpTotalLabel").textContent=xp+" XP";
+ if($("xpProgress"))$("xpProgress").style.width=pct+"%";
+ if($("xpNextLabel"))$("xpNextLabel").textContent=(next-xp)+" XP to Level "+(level+1);
+}
+async function refreshXP(){if(!signedInUser||!supabaseClient)return;const {data,error}=await supabaseClient.from("profiles").select("xp").eq("id",signedInUser.id).maybeSingle();if(!error)renderXP(data?.xp||0);}
+async function awardXP(reason,ref){if(!signedInUser||!supabaseClient)return;try{const {data,error}=await supabaseClient.rpc("award_overlap_xp",{p_reason:reason,p_event_key:String(ref)});if(error)throw error;renderXP(data?.xp_total??data?.xp??0);}catch(e){console.warn("XP award unavailable:",e.message);}}
+function archivePuzzleForDate(date,difficulty){const bank=puzzleBank(difficulty);if(!bank.length)return null;const day=Math.floor(Date.parse(date+"T00:00:00Z")/DAY);const index=((day-20000)%bank.length+bank.length)%bank.length;return bank[index];}
+function loadArchive(){const difficulty=$("archiveDifficulty").value,host=$("archiveList");host.replaceChildren();for(let offset=1;offset<=30;offset++){const d=new Date(today.getTime()-offset*DAY).toISOString().slice(0,10),p=archivePuzzleForDate(d,difficulty);if(!p)continue;const row=document.createElement("div");row.className="archive-row";const info=document.createElement("div");const strong=document.createElement("strong");strong.textContent=d;const sub=document.createElement("div");sub.className="hint-count";sub.textContent=p.start+" → "+p.target;info.append(strong,sub);const btn=document.createElement("button");btn.className="secondary";btn.type="button";btn.textContent="Replay";btn.addEventListener("click",()=>{state.mode="practice";state.difficulty=difficulty;state.puzzle=p;state.words=[p.start];state.hints=0;state.won=false;save();$("dailyMode").classList.remove("active");$("practiceMode").classList.add("active");$("dateLabel").textContent="ARCHIVE REPLAY · "+d;$("modeNote").textContent="Archived daily puzzle · Practice replay";$("startWord").textContent=p.start;$("targetWord").textContent=p.target;updateDifficultyUI();render();setFeedback("Replaying the archived puzzle in Practice mode.");window.scrollTo({top:0,behavior:"smooth"});});row.append(info,btn);host.append(row);}}
+async function createCustomPuzzle(){if(!signedInUser)return $("customFeedback").textContent="Sign in to create and save puzzles.";const path=$("customPath").value.split(/[>,→\n]+/).map(w=>w.trim().toUpperCase().replace(/[^A-Z]/g,"")).filter(Boolean),title=$("customTitle").value.trim();if(path.length<2||path.length>8||path.some(w=>w.length<2)||new Set(path).size!==path.length)return $("customFeedback").textContent="Enter 2–8 different words, separated by commas.";for(let i=1;i<path.length;i++)if(overlap(path[i-1],path[i])<2)return $("customFeedback").textContent=`${path[i-1]} → ${path[i]} doesn't have a 2-letter overlap.`;$("saveCustomPuzzle").disabled=true;$("customFeedback").textContent="Checking your English word chain…";try{for(const word of path){if(!await dictionaryCheck(word))throw Error("“"+word+"” wasn't accepted as an English word.");}const {data,error}=await supabaseClient.from("custom_puzzles").insert({owner_id:signedInUser.id,title:title||path[0]+" to "+path.at(-1),start_word:path[0],target_word:path.at(-1),path,is_public:true}).select("id,title,start_word,target_word,path").single();if(error)throw error;$("customFeedback").textContent="Puzzle created and published!";$("customPath").value="";$("customTitle").value="";loadMyCustomPuzzles();}catch(e){$("customFeedback").textContent="Couldn't create puzzle: "+e.message;}finally{$("saveCustomPuzzle").disabled=false;}}
+async function loadMyCustomPuzzles(){if(!signedInUser||!supabaseClient)return;const host=$("myCustomPuzzles");try{const {data,error}=await supabaseClient.from("custom_puzzles").select("id,title,start_word,target_word,path,created_at").eq("owner_id",signedInUser.id).order("created_at",{ascending:false}).limit(20);if(error)throw error;host.replaceChildren();if(!data?.length){host.textContent="Your created puzzles will appear here.";return;}data.forEach(p=>{const row=document.createElement("div");row.className="custom-row";const label=document.createElement("strong");label.textContent=p.title+" · "+p.start_word+" → "+p.target_word;const play=document.createElement("button");play.type="button";play.className="secondary";play.textContent="Play";play.addEventListener("click",()=>{const puzzle={start:p.start_word,target:p.target_word,path:p.path||[p.start_word,p.target_word]};state.mode="practice";state.puzzle=puzzle;state.words=[puzzle.start];state.hints=0;state.won=false;save();$("dateLabel").textContent="CUSTOM PUZZLE";$("modeNote").textContent=p.title;$("startWord").textContent=puzzle.start;$("targetWord").textContent=puzzle.target;render();setFeedback("Your custom puzzle is ready. Connect the words!");window.scrollTo({top:0,behavior:"smooth"});});row.append(label,play);host.append(row);});}catch(e){host.textContent="Couldn't load your puzzles: "+e.message;}try{const community=$("communityCustomPuzzles"),{data,error}=await supabaseClient.from("custom_puzzles").select("id,title,start_word,target_word,path").eq("is_public",true).neq("owner_id",signedInUser.id).order("created_at",{ascending:false}).limit(20);if(error)throw error;community.replaceChildren();if(!data?.length){community.textContent="No community puzzles yet. Publish one to get things started!";return;}data.forEach(p=>{const row=document.createElement("div");row.className="custom-row";const label=document.createElement("strong");label.textContent=p.title+" · "+p.start_word+" → "+p.target_word;const play=document.createElement("button");play.type="button";play.className="secondary";play.textContent="Play";play.addEventListener("click",()=>{const puzzle={start:p.start_word,target:p.target_word,path:p.path||[p.start_word,p.target_word]};state.mode="practice";state.puzzle=puzzle;state.words=[puzzle.start];state.hints=0;state.won=false;save();$("dateLabel").textContent="COMMUNITY PUZZLE";$("modeNote").textContent=p.title;$("startWord").textContent=puzzle.start;$("targetWord").textContent=puzzle.target;render();setFeedback("Community puzzle loaded. Good luck!");window.scrollTo({top:0,behavior:"smooth"});});row.append(label,play);community.append(row);});}catch(e){$("communityCustomPuzzles").textContent="Couldn't load community puzzles: "+e.message;}}
+async function searchPlayers(){if(!signedInUser)return $("friendSearchResults").textContent="Sign in to find friends.";const q=$("friendSearchInput").value.trim();if(q.length<2)return $("friendSearchResults").textContent="Enter at least 2 characters.";const host=$("friendSearchResults");host.textContent="Searching…";try{const {data,error}=await supabaseClient.rpc("search_overlap_players",{p_query:q});if(error)throw error;host.replaceChildren();if(!data?.length){host.textContent="No players found.";return;}data.forEach(player=>{if(player.id===signedInUser.id)return;const row=document.createElement("div");row.className="search-row";const name=document.createElement("strong");name.textContent=player.username;const btn=document.createElement("button");btn.type="button";btn.className="secondary";btn.textContent="Add friend";btn.addEventListener("click",async()=>{btn.disabled=true;const {error:e}=await supabaseClient.from("friend_requests").insert({sender_id:signedInUser.id,receiver_id:player.id});btn.textContent=e?"Try again":"Request sent";if(e)btn.disabled=false;});row.append(name,btn);host.append(row);});}catch(e){host.textContent="Search unavailable: "+e.message;}}
+async function loadFriends(){if(!signedInUser||!supabaseClient)return;const reqHost=$("friendRequests"),friendsHost=$("friendsList");try{const {data:req,error}=await supabaseClient.rpc("get_overlap_friend_requests");if(error)throw error;reqHost.replaceChildren();if(!req?.length)reqHost.textContent="No pending requests.";else req.forEach(r=>{const row=document.createElement("div");row.className="request-row";const name=document.createElement("strong");name.textContent=r.username||"OVERLAP player";const accept=document.createElement("button");accept.className="secondary";accept.textContent="Accept";accept.onclick=async()=>{accept.disabled=true;const {error:e}=await supabaseClient.rpc("accept_overlap_friend_request",{p_request_id:r.id});if(e){accept.disabled=false;accept.textContent="Error";}else loadFriends();};row.append(name,accept);reqHost.append(row);});
+ const {data:friends,error:fe}=await supabaseClient.rpc("get_overlap_friends");if(fe)throw fe;friendsHost.replaceChildren();if(!friends?.length)friendsHost.textContent="No friends yet. Find someone by username above.";else friends.forEach(f=>{const row=document.createElement("div");row.className="friend-row";const name=document.createElement("strong");name.textContent=f.username||"OVERLAP player";row.append(name);friendsHost.append(row);});}catch(e){reqHost.textContent="Friend data couldn't load: "+e.message;}}
+
 function escapeHTML(value){return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 
 $("guessForm").addEventListener("submit",submit);$("hintBtn").addEventListener("click",hint);$("resetBtn").addEventListener("click",restart);$("shareBtn").addEventListener("click",share);
@@ -1055,8 +1108,9 @@ $("weeklyBoardBtn").addEventListener("click",()=>{leaderboardPeriod="weekly";ref
 $("asyncModeBtn").addEventListener("click",()=>selectMatchMode("async"));
 $("raceModeBtn").addEventListener("click",()=>selectMatchMode("race"));
 $("copyRoomCodeBtn").addEventListener("click",copyRoomCode);
+$("saveCustomPuzzle").addEventListener("click",createCustomPuzzle);$("loadArchive").addEventListener("click",loadArchive);$("friendSearchBtn").addEventListener("click",searchPlayers);
 initializeMultiplayer();
-loadMode("daily");
+loadMode("daily");loadArchive();renderXP(0);
 function checkForNewDaily(){
  const now=new Date(),nextKey=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())).toISOString().slice(0,10);
  if(nextKey===dateKey)return;
