@@ -263,7 +263,7 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
   <div class="theme-grid" id="themeGrid"></div>
 </section>
 <p class="below" id="belowText">120 curated puzzles · A new daily connection at each difficulty</p><footer>OVERLAP · A daily word-chain experiment</footer></main>
-<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against two online word references.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Hints get progressively stronger: overlap clue, first letter, then a suggested next word along a verified sample route.</li><li>Choose Easy, Medium, or Hard before playing. There are 120 curated sample routes — 40 per difficulty. Daily puzzles are shared by everyone at each difficulty; Practice draws from the same difficulty-specific database.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Word checking uses Dictionary API with Wiktionary as a broader fallback. Internet access is required.</p></div></div>
+<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against two online word references.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Hints get progressively stronger: overlap clue, first letter, then a suggested next word along a verified sample route.</li><li>Choose Easy, Medium, or Hard before playing. There are 120 curated sample routes — 40 per difficulty. Daily puzzles are shared by everyone at each difficulty; Practice draws from the same difficulty-specific database.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Word checking uses Dictionary API with Wiktionary as a fallback. Wiktionary entries must have an English language section. Internet access is required.</p></div></div>
 <div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="statsModal">Close</button><h2>Your statistics</h2><p id="statsDetails">Stats are saved in this browser.</p></div></div>
 <div class="reward-backdrop" id="rewardModal" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
   <div class="reward-modal"><div class="eyebrow">STREAK MILESTONE</div><div class="reward-icon" id="rewardIcon">🔥</div><h2 id="rewardTitle">New theme unlocked!</h2><p id="rewardText">You've reached a new milestone.</p><button class="primary" id="claimRewardBtn" type="button" style="padding:13px 20px">Use new theme</button><button class="text-btn" id="dismissRewardBtn" type="button" style="display:block;margin:10px auto 0">Maybe later</button></div>
@@ -632,11 +632,16 @@ async function dictionaryCheck(word){
  const response=await fetch(url);
  if(response.ok){const entries=await response.json();if(Array.isArray(entries)&&entries.length)return true;}
  if(response.status!==404&&!response.ok)throw Error("Dictionary service unavailable");
- const wiki="https://en.wiktionary.org/w/api.php?action=query&format=json&origin=*&titles="+encodeURIComponent(word.toLowerCase());
+ // A Wiktionary page can contain entries in many languages. Only accept
+ // pages with an actual level-2 English language section (==English==).
+ const wiki="https://en.wiktionary.org/w/api.php?action=parse&format=json&origin=*&prop=sections&page="+encodeURIComponent(word.toLowerCase());
  const wr=await fetch(wiki);
  if(!wr.ok)throw Error("Wiktionary unavailable");
- const payload=await wr.json(),pages=payload?.query?.pages||{};
- return Object.values(pages).some(page=>!Object.prototype.hasOwnProperty.call(page,"missing"));
+ const payload=await wr.json(),sections=payload?.parse?.sections||[];
+ return sections.some(section=>
+  String(section.level)==="2" &&
+  String(section.line||"").replace(/<[^>]*>/g,"").trim().toLowerCase()==="english"
+ );
 }
 async function submit(e){
  e.preventDefault();if(state.won||state.busy)return;
