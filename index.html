@@ -159,12 +159,12 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
 .room-players{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .room-player{padding:10px;border:1px solid var(--line);border-radius:10px;font-size:.82rem}.room-player strong{display:block;margin-bottom:4px}
 .race-countdown{font-size:2rem;font-weight:900;text-align:center;padding:12px;color:var(--purple)}
-.race-start-overlay{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(7,5,16,.86);backdrop-filter:blur(12px)}
+.race-start-overlay{position:fixed;inset:0;z-index:30;display:none;align-items:flex-start;justify-content:center;padding:clamp(12px,4vh,30px) 16px 16px;background:rgba(7,5,16,.12);backdrop-filter:blur(0);pointer-events:none}
 .race-start-overlay.show{display:flex;animation:raceFadeIn .22s ease-out}
-.race-start-card{width:min(360px,100%);padding:30px 24px;text-align:center;border:1px solid var(--purple);border-radius:24px;background:linear-gradient(145deg,#29203f,#100d1c);box-shadow:0 20px 90px rgba(0,0,0,.65),0 0 45px var(--glow)}
-.race-start-kicker{font-size:.75rem;font-weight:900;letter-spacing:.22em;color:var(--purple)}
-.race-start-number{font-size:clamp(5rem,25vw,8rem);font-weight:1000;line-height:1.05;margin:12px 0;color:#fff;text-shadow:0 0 28px var(--glow);font-variant-numeric:tabular-nums}
-.race-start-subtitle{color:#d4c9e5;margin:0;font-size:.95rem}
+.race-start-card{width:min(250px,82vw);padding:10px 18px;text-align:center;border:1px solid var(--purple);border-radius:18px;background:rgba(25,19,40,.92);box-shadow:0 10px 35px rgba(0,0,0,.38),0 0 24px var(--glow)}
+.race-start-kicker{font-size:.66rem;font-weight:900;letter-spacing:.22em;color:var(--purple)}
+.race-start-number{font-size:clamp(3.4rem,13vw,4.5rem);font-weight:1000;line-height:1;margin:4px 0;color:#fff;text-shadow:0 0 22px var(--glow);font-variant-numeric:tabular-nums}
+.race-start-subtitle{color:#e0d8ec;margin:0;font-size:.78rem}
 @keyframes raceFadeIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 @media(max-width:420px){.mp-mode-grid{grid-template-columns:1fr}.mp-action-row{grid-template-columns:1fr 1fr}}
 \n</style></head><body>
