@@ -147,7 +147,20 @@ body[data-theme="royal"] .mode-btn.active,body[data-theme="royal"] .primary{back
 body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916,#63440b);border-color:#fbbf24}
 @media(max-width:420px){.theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-</style></head><body>
+
+.mp-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.mp-mode{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel-2);color:var(--text);cursor:pointer}
+.mp-mode strong{font-size:.92rem}.mp-mode span{font-size:.74rem;color:var(--muted);line-height:1.35}
+.mp-mode.active{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple);background:var(--soft)}
+.mp-action-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.match-room{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel-2)}
+.room-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.room-head strong{display:block;margin-top:5px}
+.invite-code{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.invite-code span{font-weight:800;letter-spacing:.16em;font-size:1.15rem}
+.room-players{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.room-player{padding:10px;border:1px solid var(--line);border-radius:10px;font-size:.82rem}.room-player strong{display:block;margin-bottom:4px}
+.race-countdown{font-size:2rem;font-weight:900;text-align:center;padding:12px;color:var(--purple)}
+@media(max-width:420px){.mp-mode-grid{grid-template-columns:1fr}.mp-action-row{grid-template-columns:1fr 1fr}}
+\n</style></head><body>
 <main class="shell">
 <header><div class="brand">over<span>lap</span></div><div class="actions"><button class="icon-btn" id="helpBtn">How to play</button><button class="icon-btn" id="statsBtn">Stats</button></div></header>
 <section class="intro"><div class="eyebrow" id="dateLabel">DAILY WORD GAME</div><h1>Make the connection.</h1><p class="subtitle">One word leads to another. How few steps can you use?</p></section>
@@ -179,12 +192,24 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
   </div>
   <p class="feedback" id="cloudFeedback" aria-live="polite"></p>
   <div id="multiplayerTools" style="display:none;margin-top:12px">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <button class="primary" id="createChallengeBtn" type="button" style="min-height:45px">Create challenge</button>
+    <div class="mp-mode-grid">
+      <button class="mp-mode active" id="asyncModeBtn" type="button"><strong>Play Anytime</strong><span>Take turns on your own schedule</span></button>
+      <button class="mp-mode" id="raceModeBtn" type="button"><strong>Live Race</strong><span>Start together and race in real time</span></button>
+    </div>
+    <p class="subtitle" id="mpModeDescription" style="font-size:.84rem;margin:12px 0">Create a puzzle challenge and share the invite code. Your friend can play whenever they’re ready.</p>
+    <div class="mp-action-row">
+      <button class="primary" id="createChallengeBtn" type="button">Create invite</button>
       <button class="secondary" id="refreshBoardBtn" type="button">Refresh leaderboard</button>
     </div>
-    <div class="entry" style="margin-top:12px"><input id="joinCodeInput" placeholder="FRIEND'S CHALLENGE CODE" maxlength="8" aria-label="Challenge code"><button class="secondary" id="joinChallengeBtn" type="button">Join</button></div>
-    <div id="challengeInfo" class="feedback"></div>
+    <div class="entry" style="margin-top:12px"><input id="joinCodeInput" placeholder="FRIEND'S INVITE CODE" maxlength="8" aria-label="Invite code"><button class="secondary" id="joinChallengeBtn" type="button">Join</button></div>
+    <div id="challengeInfo" class="feedback" aria-live="polite"></div>
+    <div id="matchRoom" class="match-room" style="display:none">
+      <div class="room-head"><div><div class="eyebrow" id="roomModeLabel">FRIEND CHALLENGE</div><strong id="roomPuzzle">START → FINISH</strong></div><span class="hint-count" id="roomStatus">Waiting for friend</span></div>
+      <div class="invite-code"><span id="roomCode">--------</span><button class="secondary" id="copyRoomCodeBtn" type="button">Copy code</button></div>
+      <div id="roomPlayers" class="room-players"></div>
+      <p id="roomMessage" class="subtitle" style="font-size:.84rem;margin:10px 0 0">Share your code with a friend.</p>
+      <div id="raceCountdown" class="race-countdown" style="display:none"></div>
+    </div>
     <h3 style="margin:22px 0 8px">Global leaderboard</h3>
     <div id="leaderboardList" class="subtitle" style="font-size:.85rem">Loading leaderboard…</div>
   </div>
@@ -215,6 +240,7 @@ const SUPABASE_URL="https://zxnzpcamyaswpjjnwfnh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_y4vjOYQ0q4X7IxgHF8fyjw_zFB2nhb3";
 const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let signedInUser=null, activeChallengeId=localStorage.getItem("overlap-active-challenge");
+let activeMatchId=localStorage.getItem("overlap-active-match"), activeMatchCode="", activeMatchMode="async", activeMatchStartedAt=0, matchChannel=null, matchRefreshTimer=null, raceTicker=null;
 const dailyPuzzles=[
  // 120 curated sample routes: 40 Easy, 40 Medium, 40 Hard.
  {start:"SING",target:"THORN",path:["SING","INGOT","GOTH","THORN"]},
@@ -526,6 +552,7 @@ async function dictionaryCheck(word){
 }
 async function submit(e){
  e.preventDefault();if(state.won||state.busy)return;
+ if(activeMatchId&&activeMatchMode==="race"&&(!activeMatchStartedAt||Date.now()<activeMatchStartedAt))return setFeedback("Wait for the race countdown to reach GO!","error");
  const word=$("guessInput").value.trim().toUpperCase().replace(/[^A-Z]/g,"");$("guessInput").value="";
  if(!word)return setFeedback("Enter a word first.","error");
  if(word===state.words.at(-1))return setFeedback("Choose a different word.","error");
@@ -534,13 +561,19 @@ async function submit(e){
  try{
   if(!await dictionaryCheck(word))return setFeedback(`“${word}” wasn't found in the available dictionaries. Try another word.`,"error");
   state.words.push(word);
+  if(activeMatchId){
+   if(!localStorage.getItem("overlap-match-started-"+activeMatchId))localStorage.setItem("overlap-match-started-"+activeMatchId,String(Date.now()));
+   supabaseClient.rpc("update_overlap_match_progress",{p_match_id:activeMatchId,p_moves:state.words.length-1});
+  }
   if(word===state.puzzle.target){
    state.won=true;
    if(state.mode==="daily"){
     const s=store.stats,yesterday=new Date(today.getTime()-DAY).toISOString().slice(0,10),day=store.daily[dateKey]||{};
     if(day.counted!==true){s.played++;s.wins++;s.streak=s.lastPlayed===yesterday?s.streak+1:1;s.best=Math.max(s.best,s.streak);s.lastPlayed=dateKey;day.counted=true;store.daily[dateKey]=day;const reward=unlockThemeForStreak(s.streak);if(reward)showReward(reward);if(signedInUser)persistDailyProgress(signedInUser);}
    }else{store.practice.played++;store.practice.wins++;}
-   if(activeChallengeId&&supabaseClient&&signedInUser){
+   if(activeMatchId&&supabaseClient&&signedInUser){
+    await submitMatchResult();
+   }else if(activeChallengeId&&supabaseClient&&signedInUser){
     const {error:scoreError}=await supabaseClient.rpc("submit_challenge_result",{p_challenge_id:activeChallengeId,p_moves:state.words.length-1});
     if(scoreError)challengeMessage("Puzzle solved, but score upload failed: "+scoreError.message,"error");
     else{challengeMessage("Your challenge score was submitted!","success");refreshLeaderboard();activeChallengeId=null;localStorage.removeItem("overlap-active-challenge");}
@@ -613,7 +646,7 @@ function setAuthUI(user){
  $("signedInArea").style.display=user?"block":"none";
  $("multiplayerTools").style.display=user?"block":"none";
  $("accountLabel").textContent=user?`Signed in as ${user.user_metadata?.username||user.email}`:"";
- if(user){cloudMessage("You're connected to OVERLAP online.","success");refreshLeaderboard();syncDailyProgress(user);}
+ if(user){cloudMessage("You're connected to OVERLAP online.","success");refreshLeaderboard();syncDailyProgress(user);if(activeMatchId)restoreActiveMatch();}
 }
 async function initializeMultiplayer(){
  if(!supabaseClient){$("connectionStatus").textContent="Connection unavailable";cloudMessage("Supabase library could not load. Check your internet connection.");return;}
@@ -643,7 +676,7 @@ async function signIn(){
 async function signOut(){
  const {error}=await supabaseClient.auth.signOut();
  if(error)return cloudMessage(error.message,"error");
- activeChallengeId=null;localStorage.removeItem("overlap-active-challenge");setAuthUI(null);cloudMessage("You've been logged out.");
+ activeChallengeId=null;localStorage.removeItem("overlap-active-challenge");stopMatchUpdates();activeMatchId=null;localStorage.removeItem("overlap-active-match");setAuthUI(null);cloudMessage("You've been logged out.");
 }
 async function createOnlineChallenge(){
  if(!signedInUser)return cloudMessage("Log in first.","error");
@@ -676,6 +709,154 @@ async function joinOnlineChallenge(){
  $("startWord").textContent=puzzle.start;$("targetWord").textContent=puzzle.target;updateDifficultyUI();render();setFeedback("Challenge accepted! Connect the words.");save();
  challengeMessage("You're in! Complete the puzzle to submit your score.","success");
 }
+
+function selectMatchMode(mode){
+ activeMatchMode=mode;
+ $("asyncModeBtn").classList.toggle("active",mode==="async");
+ $("raceModeBtn").classList.toggle("active",mode==="race");
+ $("mpModeDescription").textContent=mode==="async"
+  ?"Create a puzzle challenge and share the invite code. Your friend can play whenever they’re ready."
+  :"Invite a friend to a live race. When they join, both players get a 5-second countdown.";
+ $("createChallengeBtn").textContent=mode==="race"?"Create race invite":"Create challenge";
+}
+function stopMatchUpdates(){
+ if(matchChannel){supabaseClient.removeChannel(matchChannel);matchChannel=null;}
+ if(matchRefreshTimer){clearInterval(matchRefreshTimer);matchRefreshTimer=null;}
+ if(raceTicker){clearInterval(raceTicker);raceTicker=null;}
+}
+async function restoreActiveMatch(){
+ const {data:match,error}=await supabaseClient.from("overlap_matches")
+  .select("id,invite_code,mode,puzzle_id,difficulty,status,started_at").eq("id",activeMatchId).maybeSingle();
+ if(error||!match){activeMatchId=null;localStorage.removeItem("overlap-active-match");return;}
+ const [start,target]=(match.puzzle_id||"").split("|");
+ const puzzle=puzzleBank(match.difficulty).find(p=>p.start===start&&p.target===target);
+ if(puzzle){
+  state.mode="practice";state.difficulty=match.difficulty;state.puzzle=puzzle;
+  state.words=[puzzle.start];state.hints=0;state.won=false;
+  $("dailyMode").classList.remove("active");$("practiceMode").classList.add("active");
+  $("dateLabel").textContent=match.mode==="race"?"LIVE FRIEND RACE":"FRIEND CHALLENGE";
+  $("modeNote").textContent=match.mode==="race"?"Live race · Solve the same puzzle at the same time":"Friend challenge · Same puzzle, play whenever you’re ready";
+  $("startWord").textContent=puzzle.start;$("targetWord").textContent=puzzle.target;updateDifficultyUI();render();save();
+ }
+ await showMatchRoom(match);
+}
+async function createMatch(){
+ if(!signedInUser)return cloudMessage("Log in first.","error");
+ stopMatchUpdates();
+ const puzzleId=state.puzzle.start+"|"+state.puzzle.target;
+ challengeMessage("Creating your "+(activeMatchMode==="race"?"live race":"anytime challenge")+"…");
+ const {data:code,error}=await supabaseClient.rpc("create_overlap_match",{
+  p_mode:activeMatchMode,p_puzzle_id:puzzleId,p_difficulty:state.difficulty
+ });
+ if(error)return challengeMessage("Couldn’t create invite: "+error.message,"error");
+ activeMatchCode=String(code||"").toUpperCase();
+ const {data:match,error:readError}=await supabaseClient.from("overlap_matches")
+  .select("id,invite_code,mode,puzzle_id,difficulty,status,started_at")
+  .eq("invite_code",activeMatchCode).single();
+ if(readError)return challengeMessage("Invite created, but the room couldn’t load: "+readError.message,"error");
+ activeMatchId=match.id;localStorage.setItem("overlap-active-match",match.id);
+ state.mode="practice";$("dailyMode").classList.remove("active");$("practiceMode").classList.add("active");
+ $("dateLabel").textContent=activeMatchMode==="race"?"LIVE FRIEND RACE":"FRIEND CHALLENGE";
+ $("modeNote").textContent=activeMatchMode==="race"?"Live race · Solve the same puzzle at the same time":"Friend challenge · Same puzzle, play whenever you’re ready";
+ await showMatchRoom(match);
+ try{await navigator.clipboard.writeText(activeMatchCode);challengeMessage("Invite code copied. Send it to your friend!","success");}
+ catch{challengeMessage("Invite created. Share code "+activeMatchCode+" with your friend.","success");}
+}
+async function joinMatch(){
+ if(!signedInUser)return cloudMessage("Log in first.","error");
+ const code=$("joinCodeInput").value.trim().toUpperCase();
+ if(!code)return challengeMessage("Enter your friend’s invite code.","error");
+ stopMatchUpdates();challengeMessage("Joining room…");
+ const {data:matchId,error}=await supabaseClient.rpc("join_overlap_match",{p_code:code});
+ if(error)return challengeMessage("Couldn’t join: "+error.message,"error");
+ activeMatchId=matchId;activeMatchCode=code;localStorage.setItem("overlap-active-match",matchId);
+ const {data:match,error:readError}=await supabaseClient.from("overlap_matches")
+  .select("id,invite_code,mode,puzzle_id,difficulty,status,started_at")
+  .eq("id",matchId).single();
+ if(readError)return challengeMessage(readError.message,"error");
+ const [start,target]=(match.puzzle_id||"").split("|");
+ const puzzle=puzzleBank(match.difficulty).find(p=>p.start===start&&p.target===target);
+ if(!puzzle)return challengeMessage("This puzzle isn’t in your current game version. Update the game and try again.","error");
+ state.mode="practice";state.difficulty=match.difficulty;state.puzzle=puzzle;state.words=[puzzle.start];state.hints=0;state.won=false;
+ $("dailyMode").classList.remove("active");$("practiceMode").classList.add("active");
+ $("dateLabel").textContent=match.mode==="race"?"LIVE FRIEND RACE":"FRIEND CHALLENGE";
+ $("modeNote").textContent=match.mode==="race"?"Live race · Solve the same puzzle at the same time":"Friend challenge · Same puzzle, play whenever you’re ready";
+ $("startWord").textContent=puzzle.start;$("targetWord").textContent=puzzle.target;updateDifficultyUI();render();setFeedback("Challenge accepted! Connect the words.");save();
+ await showMatchRoom(match);
+}
+async function showMatchRoom(match){
+ activeMatchMode=match.mode;
+ activeMatchStartedAt=match.started_at?new Date(match.started_at).getTime():0;
+ selectMatchMode(match.mode);
+ $("matchRoom").style.display="block";
+ $("roomModeLabel").textContent=match.mode==="race"?"LIVE RACE":"PLAY ANYTIME";
+ $("roomPuzzle").textContent=(match.puzzle_id||"").replace("|"," → ");
+ $("roomCode").textContent=match.invite_code||activeMatchCode;
+ $("roomStatus").textContent=match.status==="completed"?"Complete":match.status==="racing"?"Race starting":"Waiting for friend";
+ $("roomMessage").textContent=match.mode==="race"?"Your friend will appear here. The race begins when both players have joined.":"Your friend can join and solve this puzzle whenever they’re ready.";
+ await refreshMatchRoom();
+ stopMatchUpdates();
+ matchChannel=supabaseClient.channel("overlap-match-"+match.id)
+  .on("postgres_changes",{event:"*",schema:"public",table:"overlap_matches",filter:"id=eq."+match.id},()=>refreshMatchRoom())
+  .on("postgres_changes",{event:"*",schema:"public",table:"overlap_match_players",filter:"match_id=eq."+match.id},()=>refreshMatchRoom())
+  .subscribe();
+ // Polling is a fallback if Realtime has not been enabled for these tables.
+ matchRefreshTimer=setInterval(refreshMatchRoom,5000);
+}
+async function refreshMatchRoom(){
+ if(!activeMatchId||!supabaseClient)return;
+ const [{data:match,error:matchError},{data:players,error:playersError}]=await Promise.all([
+  supabaseClient.from("overlap_matches").select("id,invite_code,mode,puzzle_id,difficulty,status,started_at").eq("id",activeMatchId).maybeSingle(),
+  supabaseClient.from("overlap_match_players").select("user_id,display_name,progress_moves,moves,elapsed_ms,completed_at,created_at").eq("match_id",activeMatchId).order("created_at")
+ ]);
+ if(matchError||playersError){$("roomMessage").textContent="Room refresh issue: "+(matchError||playersError).message;return;}
+ if(!match)return;
+ activeMatchCode=match.invite_code||activeMatchCode;
+ $("roomCode").textContent=activeMatchCode;
+ $("roomStatus").textContent=match.status==="completed"?"Complete":match.status==="racing"?"Race starting":players?.length>=2?"Ready":"Waiting for friend";
+ $("roomPuzzle").textContent=(match.puzzle_id||"").replace("|"," → ");
+ $("roomPlayers").innerHTML=(players||[]).map((p,i)=>{
+  const username=p.display_name||("Player "+(i+1));
+  const status=p.completed_at?`Finished · ${p.moves} moves`:(p.progress_moves>0?`Playing · ${p.progress_moves} moves`:"Joined");
+  return `<div class="room-player"><strong>${escapeHTML(username)}</strong>${escapeHTML(status)}</div>`;
+ }).join("")+(players?.length<2?'<div class="room-player"><strong>Friend</strong>Invite pending</div>':"");
+ if(match.status==="completed"){
+  const done=(players||[]).filter(p=>p.completed_at).sort((a,b)=>match.mode==="race"?((a.elapsed_ms||0)-(b.elapsed_ms||0))||((a.moves||0)-(b.moves||0)):((a.moves||0)-(b.moves||0))||((a.elapsed_ms||0)-(b.elapsed_ms||0)));
+  $("roomMessage").textContent=done.length===2?`Winner: ${done[0].display_name||"Player 1"} · ${done[0].moves} moves. Other result: ${done[1].moves} moves.`:"Challenge complete.";
+  $("raceCountdown").style.display="none";return;
+ }
+ if(match.mode==="race"&&match.status==="racing"&&match.started_at){
+  activeMatchStartedAt=new Date(match.started_at).getTime();
+  localStorage.setItem("overlap-match-started-"+activeMatchId,String(new Date(match.started_at).getTime()));
+  if(raceTicker)clearInterval(raceTicker);
+  const updateCountdown=()=>{
+   const seconds=Math.max(0,Math.ceil((new Date(match.started_at).getTime()-Date.now())/1000));
+   $("raceCountdown").style.display="block";
+   $("raceCountdown").textContent=seconds>0?String(seconds):"GO!";
+   if(seconds===0){clearInterval(raceTicker);raceTicker=null;}
+  };
+  updateCountdown();raceTicker=setInterval(updateCountdown,250);
+  $("roomMessage").textContent="Get ready! The race starts when the countdown reaches zero.";
+ }else if(match.mode==="async"){
+  const finished=(players||[]).filter(p=>p.completed_at).length;
+  $("roomMessage").textContent=finished===2?"Both players have finished. Compare your results above.":finished===1?"One player has finished. Waiting for the other result.":"Play whenever you’re ready. Your result will appear here.";
+ }else $("roomMessage").textContent=players?.length>=2?"Both players are in. Get ready to race!":"Waiting for your friend to join.";
+}
+async function submitMatchResult(){
+ if(!activeMatchId||!signedInUser)return;
+ const elapsed=Math.max(0,Date.now()-(Number(localStorage.getItem("overlap-match-started-"+activeMatchId))||Date.now()));
+ const {error}=await supabaseClient.rpc("submit_overlap_match_result",{
+  p_match_id:activeMatchId,p_moves:state.words.length-1,p_elapsed_ms:elapsed
+ });
+ if(error)challengeMessage("Solved, but your multiplayer result couldn’t be saved: "+error.message,"error");
+ else{challengeMessage("Your result is saved! Check the room for the comparison.","success");refreshMatchRoom();refreshLeaderboard();}
+}
+async function copyRoomCode(){
+ if(!activeMatchCode)return;
+ try{await navigator.clipboard.writeText(activeMatchCode);challengeMessage("Invite code copied!","success");}
+ catch{challengeMessage("Your invite code is "+activeMatchCode);}
+}
+
 async function refreshLeaderboard(){
  if(!signedInUser)return;
  $("leaderboardList").textContent="Loading leaderboard…";
@@ -695,9 +876,12 @@ document.querySelectorAll(".modal-backdrop").forEach(m=>m.addEventListener("clic
 $("signUpBtn").addEventListener("click",signUp);
 $("signInBtn").addEventListener("click",signIn);
 $("signOutBtn").addEventListener("click",signOut);
-$("createChallengeBtn").addEventListener("click",createOnlineChallenge);
-$("joinChallengeBtn").addEventListener("click",joinOnlineChallenge);
+$("createChallengeBtn").addEventListener("click",createMatch);
+$("joinChallengeBtn").addEventListener("click",joinMatch);
 $("refreshBoardBtn").addEventListener("click",refreshLeaderboard);
+$("asyncModeBtn").addEventListener("click",()=>selectMatchMode("async"));
+$("raceModeBtn").addEventListener("click",()=>selectMatchMode("race"));
+$("copyRoomCodeBtn").addEventListener("click",copyRoomCode);
 initializeMultiplayer();
 loadMode("daily");
 })();
