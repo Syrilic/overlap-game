@@ -173,7 +173,14 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
 .race-start-subtitle{color:#e0d8ec;margin:0;font-size:.78rem}
 @keyframes raceFadeIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 @media(max-width:420px){.mp-mode-grid{grid-template-columns:1fr}.mp-action-row{grid-template-columns:1fr 1fr}}
-\n</style></head><body>
+\n
+#leaderboardTabs{display:flex;gap:8px;margin:10px 0 8px}
+#leaderboardTabs button{flex:1}
+#leaderboardList .leader-row.is-current{border-color:var(--purple);background:rgba(139,92,246,.13)}
+#leaderboardList .leader-row .you-tag{color:var(--purple-2);font-weight:800;margin-left:6px}
+#leaderboardNote{font-size:.75rem;margin:0 0 8px}
+
+</style></head><body>
 <main class="shell">
 <header><div class="brand">over<span>lap</span></div><div class="actions"><button class="icon-btn" id="helpBtn">How to play</button><button class="icon-btn" id="statsBtn">Stats</button></div></header>
 <section class="intro"><div class="eyebrow" id="dateLabel">DAILY WORD GAME</div><h1>Make the connection.</h1><p class="subtitle">One word leads to another. How few steps can you use?</p></section>
@@ -234,7 +241,12 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
       <p id="roomMessage" class="subtitle" style="font-size:.84rem;margin:10px 0 0">Share your code with a friend.</p>
       <div id="raceCountdown" class="race-countdown" style="display:none"></div>
     </div>
-    <h3 style="margin:22px 0 8px">Global leaderboard</h3>
+    <h3 style="margin:22px 0 8px">Player leaderboards</h3>
+    <div id="leaderboardTabs" role="group" aria-label="Leaderboard period">
+      <button class="secondary" id="allTimeBoardBtn" type="button" aria-pressed="true">All-time</button>
+      <button class="secondary" id="weeklyBoardBtn" type="button" aria-pressed="false">This week</button>
+    </div>
+    <p id="leaderboardNote" class="subtitle">All-time multiplayer challenge wins · best moves breaks ties.</p>
     <div id="leaderboardList" class="subtitle" style="font-size:.85rem">Loading leaderboard…</div>
   </div>
 </section>
@@ -975,13 +987,48 @@ async function copyRoomCode(){
  catch{challengeMessage("Your invite code is "+activeMatchCode);}
 }
 
+let leaderboardPeriod="all";
 async function refreshLeaderboard(){
  if(!signedInUser)return;
  $("leaderboardList").textContent="Loading leaderboard…";
- const {data,error}=await supabaseClient.from("global_leaderboard").select("username,games_completed,best_moves").order("games_completed",{ascending:false}).order("best_moves",{ascending:true}).limit(25);
- if(error){$("leaderboardList").textContent="Couldn't load leaderboard: "+error.message;return;}
- if(!data?.length){$("leaderboardList").textContent="No scores yet. Complete a friend challenge to get on the board!";return;}
- $("leaderboardList").innerHTML=data.map((row,i)=>`<div class="leader-row"><strong>${i+1}. ${escapeHTML(row.username)}</strong><span>${row.games_completed} wins · best ${row.best_moves||"—"} moves</span></div>`).join("");
+ const isWeekly=leaderboardPeriod==="weekly";
+ $("allTimeBoardBtn").setAttribute("aria-pressed",String(!isWeekly));
+ $("weeklyBoardBtn").setAttribute("aria-pressed",String(isWeekly));
+ $("allTimeBoardBtn").classList.toggle("primary",!isWeekly);
+ $("allTimeBoardBtn").classList.toggle("secondary",isWeekly);
+ $("weeklyBoardBtn").classList.toggle("primary",isWeekly);
+ $("weeklyBoardBtn").classList.toggle("secondary",!isWeekly);
+ $("leaderboardNote").textContent=isWeekly
+  ?"Multiplayer games completed since the start of this week."
+  :"All-time multiplayer challenge wins · best moves breaks ties.";
+ let data,error;
+ if(isWeekly){
+  const result=await supabaseClient.rpc("get_weekly_leaderboard");
+  data=result.data;error=result.error;
+ }else{
+  const result=await supabaseClient.from("global_leaderboard").select("username,games_completed,best_moves").order("games_completed",{ascending:false}).order("best_moves",{ascending:true}).limit(25);
+  data=result.data;error=result.error;
+ }
+ if(error){
+  $("leaderboardList").textContent=isWeekly
+   ?"Weekly board needs its Supabase SQL update. Run the supplied weekly-leaderboard.sql, then refresh."
+   :"Couldn't load leaderboard: "+error.message;
+  return;
+ }
+ if(!data?.length){
+  $("leaderboardList").textContent=isWeekly
+   ?"No multiplayer finishes yet this week. Be the first!"
+   :"No scores yet. Complete a friend challenge to get on the board!";
+  return;
+ }
+ const myName=($("profileUsername")?.value||signedInUser.user_metadata?.username||"").trim().toLowerCase();
+ $("leaderboardList").innerHTML=data.map((row,i)=>{
+  const isMe=isWeekly?!!row.is_me:String(row.username||"").trim().toLowerCase()===myName;
+  const scoreText=isWeekly
+   ?`${row.games_completed} completed ${Number(row.games_completed)===1?"game":"games"}`
+   :`${row.games_completed} wins · best ${row.best_moves||"—"} moves`;
+  return `<div class="leader-row${isMe?" is-current":""}"><strong>${i+1}. ${escapeHTML(row.username)}${isMe?'<span class="you-tag">YOU</span>':""}</strong><span>${scoreText}</span></div>`;
+ }).join("");
 }
 function escapeHTML(value){return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 
@@ -998,6 +1045,8 @@ $("saveProfileBtn").addEventListener("click",savePlayerProfile);
 $("createChallengeBtn").addEventListener("click",createMatch);
 $("joinChallengeBtn").addEventListener("click",joinMatch);
 $("refreshBoardBtn").addEventListener("click",refreshLeaderboard);
+$("allTimeBoardBtn").addEventListener("click",()=>{leaderboardPeriod="all";refreshLeaderboard();});
+$("weeklyBoardBtn").addEventListener("click",()=>{leaderboardPeriod="weekly";refreshLeaderboard();});
 $("asyncModeBtn").addEventListener("click",()=>selectMatchMode("async"));
 $("raceModeBtn").addEventListener("click",()=>selectMatchMode("race"));
 $("copyRoomCodeBtn").addEventListener("click",copyRoomCode);
