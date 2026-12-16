@@ -583,7 +583,27 @@ function restart(){
  $("startWord").textContent=state.puzzle.start;$("targetWord").textContent=state.puzzle.target;
  save();render();setFeedback(state.mode==="practice"?"New practice puzzle! Connect the two words.":`Fresh start. Connect ${state.puzzle.start} to ${state.puzzle.target}.`);
 }
-function share(){const txt=`OVERLAP · ${state.mode==="daily"?dateKey:"PRACTICE"}\n${state.won?`Solved in ${state.words.length-1} connections`:"In progress"} · ${state.hints} hints\n${state.words.slice(1).map(()=>"🟩").join(" ")}`;if(navigator.share)navigator.share({title:"OVERLAP",text:txt}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>setFeedback("Result copied!","success"));else setFeedback("Take a screenshot to share your result.");}
+async function share(){
+ if(!state.won)return;
+ const moves=state.words.length-1;
+ const level=difficultyRules[state.difficulty].label;
+ const heading=state.mode==="daily"?`DAILY CHALLENGE · ${dateKey}`:"PRACTICE RESULT";
+ const streakLine=state.mode==="daily"?`\n🔥 Daily streak: ${store.stats.streak} day${store.stats.streak===1?"":"s"}`:"";
+ const grid=moves?Array.from({length:moves},()=>"🟩").join(" "):"✨";
+ const txt=`OVERLAP\n${heading} · ${level}\nSolved in ${moves} connection${moves===1?"":"s"} · ${state.hints}/3 hints${streakLine}\n${grid}\nPlay: ${location.href}`;
+ if(navigator.share){
+  try{await navigator.share({title:"OVERLAP — Share Result",text:txt});setFeedback("Result shared!","success");return;}
+  catch(error){if(error&&error.name==="AbortError")return;}
+ }
+ try{
+  if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt);}
+  else{
+   const field=document.createElement("textarea");field.value=txt;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();
+   const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("Clipboard unavailable");
+  }
+  setFeedback("Share result copied to clipboard! Paste it into a message or post.","success");
+ }catch(error){setFeedback("Sharing isn't available here. Take a screenshot of your result instead.");}
+}
 
 function cloudMessage(message,type=""){const el=$("cloudFeedback");if(el){el.textContent=message;el.className="feedback "+type;}}
 function challengeMessage(message,type=""){const el=$("challengeInfo");if(el){el.textContent=message;el.className="feedback "+type;}}
