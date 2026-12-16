@@ -179,7 +179,7 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
 
 <section class="panel" id="multiplayerPanel" style="margin-top:16px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-    <div><div class="eyebrow">PLAY TOGETHER</div><h2 style="margin:6px 0 2px">Multiplayer</h2><p class="subtitle" style="font-size:.84rem">Sign in to challenge friends and join the global leaderboard.</p></div>
+    <div><div class="eyebrow">PLAY TOGETHER</div><h2 style="margin:6px 0 2px">Play with friends</h2><p class="subtitle" style="font-size:.84rem">Multiplayer uses Practice puzzles, so your Daily Challenge and streak stay separate.</p></div>
     <span id="connectionStatus" class="hint-count">Connecting…</span>
   </div>
   <div id="authArea" style="margin-top:18px">
@@ -193,10 +193,10 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
   <p class="feedback" id="cloudFeedback" aria-live="polite"></p>
   <div id="multiplayerTools" style="display:none;margin-top:12px">
     <div class="mp-mode-grid">
-      <button class="mp-mode active" id="asyncModeBtn" type="button"><strong>Play Anytime</strong><span>Take turns on your own schedule</span></button>
-      <button class="mp-mode" id="raceModeBtn" type="button"><strong>Live Race</strong><span>Start together and race in real time</span></button>
+      <button class="mp-mode active" id="asyncModeBtn" type="button"><strong>Play Anytime</strong><span>Share a code. Each player solves when ready.</span></button>
+      <button class="mp-mode" id="raceModeBtn" type="button"><strong>Live Race</strong><span>Wait for your friend, then race the same puzzle.</span></button>
     </div>
-    <p class="subtitle" id="mpModeDescription" style="font-size:.84rem;margin:12px 0">Create a puzzle challenge and share the invite code. Your friend can play whenever they’re ready.</p>
+    <p class="subtitle" id="mpModeDescription" style="font-size:.84rem;margin:12px 0">1. Choose a mode. 2. Create an invite and send the code. 3. Your friend joins with that code. Both modes use a separate Practice puzzle.</p>
     <div class="mp-action-row">
       <button class="primary" id="createChallengeBtn" type="button">Create invite</button>
       <button class="secondary" id="refreshBoardBtn" type="button">Refresh leaderboard</button>
@@ -378,8 +378,15 @@ function validPuzzle(p,minConnections,maxConnections=Infinity){
 function overlap(a,b){if(typeof a!=="string"||typeof b!=="string")return 0;for(let n=Math.min(a.length,b.length);n>=2;n--)if(a.slice(-n)===b.slice(0,n))return n;return 0;}
 const allPuzzles=[...dailyPuzzles,...practicePuzzles];
 function puzzleBank(difficulty){return [...new Map(allPuzzles.filter(p=>validPuzzle(p,difficultyRules[difficulty].min,difficultyRules[difficulty].max)).map(p=>[p.start+"|"+p.target,p])).values()];}
-const now=new Date(),today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
-const dateKey=today.toISOString().slice(0,10),epoch=Math.floor(today.getTime()/DAY);
+let today,dateKey,epoch;
+function refreshGameDate(){
+ const now=new Date(),nextToday=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+ const nextKey=nextToday.toISOString().slice(0,10);
+ const changed=nextKey!==dateKey;
+ today=nextToday;dateKey=nextKey;epoch=Math.floor(today.getTime()/DAY);
+ return changed;
+}
+refreshGameDate();
 let store={daily:{},practice:{played:0,wins:0,current:null,byDifficulty:{}},stats:{played:0,wins:0,streak:0,best:0,lastPlayed:null,unlockedThemes:[],activeTheme:"default"}};
 try{store=Object.assign(store,JSON.parse(localStorage.getItem(STORE))||{});}catch{}
 store.daily||={};store.practice||={played:0,wins:0,current:null};store.stats||={played:0,wins:0,streak:0,best:0,lastPlayed:null,unlockedThemes:[],activeTheme:"default"};store.stats.unlockedThemes||=[];store.stats.activeTheme||="default";
@@ -493,6 +500,7 @@ function updateDifficultyUI(){
  const d=difficultyRules[state.difficulty];$("difficultyDesc").textContent=d.label+" · "+d.description+" "+puzzleBank(state.difficulty).length+" puzzles in rotation.";
 }
 function loadMode(mode){
+ refreshGameDate();
  if(state.puzzle&&state.words.length)save();
  state.mode=mode;
  if(mode==="daily"){
@@ -715,7 +723,7 @@ function selectMatchMode(mode){
  $("asyncModeBtn").classList.toggle("active",mode==="async");
  $("raceModeBtn").classList.toggle("active",mode==="race");
  $("mpModeDescription").textContent=mode==="async"
-  ?"Create a puzzle challenge and share the invite code. Your friend can play whenever they’re ready."
+  ?"1. Choose a mode. 2. Create an invite and send the code. 3. Your friend joins with that code. Both modes use a separate Practice puzzle."
   :"Invite a friend to a live race. When they join, both players get a 5-second countdown.";
  $("createChallengeBtn").textContent=mode==="race"?"Create race invite":"Create challenge";
 }
@@ -743,7 +751,17 @@ async function restoreActiveMatch(){
 async function createMatch(){
  if(!signedInUser)return cloudMessage("Log in first.","error");
  stopMatchUpdates();
- const puzzleId=state.puzzle.start+"|"+state.puzzle.target;
+ const dailyPuzzle=getDailyPuzzle(state.difficulty);
+ const previousPractice=store.practice.byDifficulty?.[state.difficulty]?.puzzle;
+ let multiplayerPool=puzzleBank(state.difficulty).filter(p=>(p.start!==dailyPuzzle.start||p.target!==dailyPuzzle.target)&&(!previousPractice||p.start!==previousPractice.start||p.target!==previousPractice.target));
+ if(!multiplayerPool.length)multiplayerPool=puzzleBank(state.difficulty).filter(p=>p.start!==dailyPuzzle.start||p.target!==dailyPuzzle.target);
+ const multiplayerPuzzle=multiplayerPool[Math.floor(Math.random()*multiplayerPool.length)];
+ const puzzleId=multiplayerPuzzle.start+"|"+multiplayerPuzzle.target;
+ state.mode="practice";state.puzzle=multiplayerPuzzle;state.words=[multiplayerPuzzle.start];state.hints=0;state.won=false;
+ $("dailyMode").classList.remove("active");$("practiceMode").classList.add("active");
+ $("dateLabel").textContent="MULTIPLAYER PRACTICE";
+ $("modeNote").textContent="Practice puzzle · Your Daily Challenge progress is separate";
+ $("startWord").textContent=multiplayerPuzzle.start;$("targetWord").textContent=multiplayerPuzzle.target;render();
  challengeMessage("Creating your "+(activeMatchMode==="race"?"live race":"anytime challenge")+"…");
  const {data:code,error}=await supabaseClient.rpc("create_overlap_match",{
   p_mode:activeMatchMode,p_puzzle_id:puzzleId,p_difficulty:state.difficulty
@@ -884,5 +902,20 @@ $("raceModeBtn").addEventListener("click",()=>selectMatchMode("race"));
 $("copyRoomCodeBtn").addEventListener("click",copyRoomCode);
 initializeMultiplayer();
 loadMode("daily");
+function checkForNewDaily(){
+ const now=new Date(),nextKey=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())).toISOString().slice(0,10);
+ if(nextKey===dateKey)return;
+ // Save yesterday under yesterday's key before advancing the date.
+ if(state.mode==="daily"&&state.puzzle&&state.words.length)save();
+ refreshGameDate();
+ if(state.mode==="daily"){
+  state.puzzle=null; // Prevent loadMode from saving yesterday's chain into today's record.
+  loadMode("daily");
+  setFeedback("A new Daily Challenge is ready. Your previous day’s result is saved.","success");
+ }
+}
+window.addEventListener("focus",checkForNewDaily);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkForNewDaily();});
+setInterval(checkForNewDaily,60000);
 })();
 </script></body></html>
