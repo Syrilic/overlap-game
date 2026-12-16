@@ -159,6 +159,13 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
 .room-players{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .room-player{padding:10px;border:1px solid var(--line);border-radius:10px;font-size:.82rem}.room-player strong{display:block;margin-bottom:4px}
 .race-countdown{font-size:2rem;font-weight:900;text-align:center;padding:12px;color:var(--purple)}
+.race-start-overlay{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(7,5,16,.86);backdrop-filter:blur(12px)}
+.race-start-overlay.show{display:flex;animation:raceFadeIn .22s ease-out}
+.race-start-card{width:min(360px,100%);padding:30px 24px;text-align:center;border:1px solid var(--purple);border-radius:24px;background:linear-gradient(145deg,#29203f,#100d1c);box-shadow:0 20px 90px rgba(0,0,0,.65),0 0 45px var(--glow)}
+.race-start-kicker{font-size:.75rem;font-weight:900;letter-spacing:.22em;color:var(--purple)}
+.race-start-number{font-size:clamp(5rem,25vw,8rem);font-weight:1000;line-height:1.05;margin:12px 0;color:#fff;text-shadow:0 0 28px var(--glow);font-variant-numeric:tabular-nums}
+.race-start-subtitle{color:#d4c9e5;margin:0;font-size:.95rem}
+@keyframes raceFadeIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 @media(max-width:420px){.mp-mode-grid{grid-template-columns:1fr}.mp-action-row{grid-template-columns:1fr 1fr}}
 \n</style></head><body>
 <main class="shell">
@@ -232,6 +239,9 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
 <div class="reward-backdrop" id="rewardModal" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
   <div class="reward-modal"><div class="eyebrow">STREAK MILESTONE</div><div class="reward-icon" id="rewardIcon">🔥</div><h2 id="rewardTitle">New theme unlocked!</h2><p id="rewardText">You've reached a new milestone.</p><button class="primary" id="claimRewardBtn" type="button" style="padding:13px 20px">Use new theme</button><button class="text-btn" id="dismissRewardBtn" type="button" style="display:block;margin:10px auto 0">Maybe later</button></div>
 </div>
+<div class="race-start-overlay" id="raceStartOverlay" role="status" aria-live="assertive" aria-atomic="true">
+  <div class="race-start-card"><div class="race-start-kicker">LIVE RACE</div><div class="race-start-number" id="raceStartNumber">5</div><p class="race-start-subtitle" id="raceStartSubtitle">Get ready — your race is about to begin.</p></div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
@@ -240,7 +250,7 @@ const SUPABASE_URL="https://zxnzpcamyaswpjjnwfnh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_y4vjOYQ0q4X7IxgHF8fyjw_zFB2nhb3";
 const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let signedInUser=null, activeChallengeId=localStorage.getItem("overlap-active-challenge");
-let activeMatchId=localStorage.getItem("overlap-active-match"), activeMatchCode="", activeMatchMode="async", activeMatchStartedAt=0, matchChannel=null, matchRefreshTimer=null, raceTicker=null;
+let activeMatchId=localStorage.getItem("overlap-active-match"), activeMatchCode="", activeMatchMode="async", activeMatchStartedAt=0, matchChannel=null, matchRefreshTimer=null, raceTicker=null, raceTickerTarget=0, raceGoTimeout=null;
 const dailyPuzzles=[
  // 120 curated sample routes: 40 Easy, 40 Medium, 40 Hard.
  {start:"SING",target:"THORN",path:["SING","INGOT","GOTH","THORN"]},
@@ -731,6 +741,9 @@ function stopMatchUpdates(){
  if(matchChannel){supabaseClient.removeChannel(matchChannel);matchChannel=null;}
  if(matchRefreshTimer){clearInterval(matchRefreshTimer);matchRefreshTimer=null;}
  if(raceTicker){clearInterval(raceTicker);raceTicker=null;}
+ if(raceGoTimeout){clearTimeout(raceGoTimeout);raceGoTimeout=null;}
+ raceTickerTarget=0;
+ $("raceStartOverlay")?.classList.remove("show");
 }
 async function restoreActiveMatch(){
  const {data:match,error}=await supabaseClient.from("overlap_matches")
@@ -821,6 +834,37 @@ async function showMatchRoom(match){
  // Polling is a fallback if Realtime has not been enabled for these tables.
  matchRefreshTimer=setInterval(refreshMatchRoom,5000);
 }
+function beginRaceCountdown(startedAt){
+ const target=new Date(startedAt).getTime();
+ if(!Number.isFinite(target)||!target)return;
+ activeMatchStartedAt=target;
+ // Realtime and polling both call refreshMatchRoom. Keep the existing timer
+ // for this server timestamp instead of restarting it on every refresh.
+ if(raceTickerTarget===target)return;
+ if(raceTicker){clearInterval(raceTicker);raceTicker=null;}
+ if(raceGoTimeout){clearTimeout(raceGoTimeout);raceGoTimeout=null;}
+ raceTickerTarget=target;
+ const overlay=$("raceStartOverlay"),number=$("raceStartNumber"),subtitle=$("raceStartSubtitle");
+ const update=()=>{
+  const remaining=target-Date.now();
+  if(remaining>0){
+   number.textContent=String(Math.ceil(remaining/1000));
+   subtitle.textContent="Get ready — your race is about to begin.";
+   overlay.classList.add("show");
+   $("raceCountdown").style.display="block";$("raceCountdown").textContent=number.textContent;
+   return;
+  }
+  number.textContent="GO!";subtitle.textContent="Good luck — make the connection!";
+  overlay.classList.add("show");
+  $("raceCountdown").style.display="block";$("raceCountdown").textContent="GO!";
+  if(raceTicker){clearInterval(raceTicker);raceTicker=null;}
+  raceGoTimeout=setTimeout(()=>{overlay.classList.remove("show");$("raceCountdown").style.display="none";raceGoTimeout=null;},1100);
+ };
+ // If a device reconnects after the start, don't replay a stale countdown.
+ if(target<Date.now()-1400){overlay.classList.remove("show");$("raceCountdown").style.display="none";return;}
+ update();
+ if(target>Date.now())raceTicker=setInterval(update,100);
+}
 async function refreshMatchRoom(){
  if(!activeMatchId||!supabaseClient)return;
  const [{data:match,error:matchError},{data:players,error:playersError}]=await Promise.all([
@@ -839,22 +883,18 @@ async function refreshMatchRoom(){
   return `<div class="room-player"><strong>${escapeHTML(username)}</strong>${escapeHTML(status)}</div>`;
  }).join("")+(players?.length<2?'<div class="room-player"><strong>Friend</strong>Invite pending</div>':"");
  if(match.status==="completed"){
+  $("raceStartOverlay").classList.remove("show");
+  if(raceTicker){clearInterval(raceTicker);raceTicker=null;}
+  if(raceGoTimeout){clearTimeout(raceGoTimeout);raceGoTimeout=null;}
   const done=(players||[]).filter(p=>p.completed_at).sort((a,b)=>match.mode==="race"?((a.elapsed_ms||0)-(b.elapsed_ms||0))||((a.moves||0)-(b.moves||0)):((a.moves||0)-(b.moves||0))||((a.elapsed_ms||0)-(b.elapsed_ms||0)));
   $("roomMessage").textContent=done.length===2?`Winner: ${done[0].display_name||"Player 1"} · ${done[0].moves} moves. Other result: ${done[1].moves} moves.`:"Challenge complete.";
   $("raceCountdown").style.display="none";return;
  }
  if(match.mode==="race"&&match.status==="racing"&&match.started_at){
-  activeMatchStartedAt=new Date(match.started_at).getTime();
-  localStorage.setItem("overlap-match-started-"+activeMatchId,String(new Date(match.started_at).getTime()));
-  if(raceTicker)clearInterval(raceTicker);
-  const updateCountdown=()=>{
-   const seconds=Math.max(0,Math.ceil((new Date(match.started_at).getTime()-Date.now())/1000));
-   $("raceCountdown").style.display="block";
-   $("raceCountdown").textContent=seconds>0?String(seconds):"GO!";
-   if(seconds===0){clearInterval(raceTicker);raceTicker=null;}
-  };
-  updateCountdown();raceTicker=setInterval(updateCountdown,250);
-  $("roomMessage").textContent="Get ready! The race starts when the countdown reaches zero.";
+  const serverStart=new Date(match.started_at).getTime();
+  localStorage.setItem("overlap-match-started-"+activeMatchId,String(serverStart));
+  beginRaceCountdown(match.started_at);
+  $("roomMessage").textContent="Both players are in! Watch the countdown, then race.";
  }else if(match.mode==="async"){
   const finished=(players||[]).filter(p=>p.completed_at).length;
   $("roomMessage").textContent=finished===2?"Both players have finished. Compare your results above.":finished===1?"One player has finished. Waiting for the other result.":"Play whenever you’re ready. Your result will appear here.";
