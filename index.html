@@ -296,7 +296,7 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
   <div class="theme-grid" id="themeGrid"></div>
 </section>
 <p class="below" id="belowText">120 curated puzzles · A new daily connection at each difficulty</p><footer>OVERLAP · A daily word-chain experiment</footer></main>
-<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against two online word references.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Hints get progressively stronger: overlap clue, first letter, then a suggested next word along a verified sample route.</li><li>Choose Easy, Medium, or Hard before playing. There are 120 curated sample routes — 40 per difficulty. Daily puzzles are shared by everyone at each difficulty; Practice draws from the same difficulty-specific database.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Word checking uses Dictionary API with Wiktionary as a fallback. Wiktionary entries must have an English language section. Internet access is required.</p></div></div>
+<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against two online word references.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Hints get progressively stronger and adapt to your current word: a specific overlap and word length, a word pattern, then a suggested next move along a route toward FINISH.</li><li>Choose Easy, Medium, or Hard before playing. There are 120 curated sample routes — 40 per difficulty. Daily puzzles are shared by everyone at each difficulty; Practice draws from the same difficulty-specific database.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Word checking uses Dictionary API with Wiktionary as a fallback. Wiktionary entries must have an English language section. Internet access is required.</p></div></div>
 <div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="statsModal">Close</button><h2>Your statistics</h2><p id="statsDetails">Stats are saved in this browser.</p></div></div>
 <div class="reward-backdrop" id="rewardModal" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
   <div class="reward-modal"><div class="eyebrow">STREAK MILESTONE</div><div class="reward-icon" id="rewardIcon">🔥</div><h2 id="rewardTitle">New theme unlocked!</h2><p id="rewardText">You've reached a new milestone.</p><button class="primary" id="claimRewardBtn" type="button" style="padding:13px 20px">Use new theme</button><button class="text-btn" id="dismissRewardBtn" type="button" style="display:block;margin:10px auto 0">Maybe later</button></div>
@@ -710,30 +710,68 @@ async function submit(e){
  }catch(err){setFeedback("Couldn't reach the dictionaries. Check your connection and try again.","error");}
  finally{state.busy=false;save();render();}
 }
+function findHintRoute(current){
+ // Find a short, verified sample route from the player's actual position
+ // to FINISH. Include the current puzzle's path so custom puzzles work too.
+ const wordPool=[...new Set([
+  ...(state.puzzle?.path||[]),
+  ...[...dailyPuzzles,...practicePuzzles].flatMap(p=>p.path||[])
+ ].filter(w=>typeof w==="string"&&/^[A-Z]+$/.test(w)))];
+ if(!wordPool.includes(current))wordPool.unshift(current);
+ const target=state.puzzle?.target;
+ if(!target)return null;
+ const queue=[[current]],visited=new Set([current]);
+ while(queue.length){
+  const route=queue.shift(),last=route[route.length-1];
+  if(last===target)return route;
+  const nextWords=wordPool.filter(w=>!visited.has(w)&&overlap(last,w)>=2)
+   // Prefer the current puzzle's intended next step, then stronger overlaps.
+   .sort((a,b)=>{
+    const path=state.puzzle?.path||[],currentIndex=path.indexOf(last),ai=path.indexOf(a),bi=path.indexOf(b);
+    const ap=ai>currentIndex?ai:9999,bp=bi>currentIndex?bi:9999;
+    return ap-bp||overlap(last,b)-overlap(last,a)||a.localeCompare(b);
+   });
+  for(const next of nextWords){
+   visited.add(next);
+   queue.push([...route,next]);
+  }
+ }
+ return null;
+}
 function hint(){
- if(state.won||state.hints>=3)return;
- state.hints++;
+ if(state.won||state.hints>=3||!state.puzzle)return;
  const current=state.words[state.words.length-1];
- const path=state.puzzle.path||[];
- const pathIndex=path.indexOf(current);
- const routeNext=pathIndex>=0?path[pathIndex+1]:null;
- // Suggestions come from the whole puzzle word pool, not only the sample route.
- // Any dictionary-valid word with a 2+ letter overlap is still accepted by submit().
- const wordPool=[...new Set([...dailyPuzzles,...practicePuzzles].flatMap(p=>p.path||[]).filter(w=>/^[A-Z]+$/.test(w)))];
- const candidates=wordPool.filter(w=>w!==current&&overlap(current,w)>=2);
- const suggestion=candidates.find(w=>w!==routeNext)||candidates[0]||null;
+ const route=findHintRoute(current);
+ const routeNext=route&&route.length>1?route[1]:null;
+ state.hints++;
  let message="";
- if(state.hints===1){
-  const n=routeNext?overlap(current,routeNext):Math.max(2,overlap(current,suggestion||""));
-  message=`Hint 1/3: Your next word must begin with at least the last 2 letters of “${current}”.`;
-  if(n>2)message+=` A sample continuation overlaps by ${n} letters.`;
- }else if(state.hints===2){
-  const suffix=current.slice(-Math.min(3,current.length));
-  message=`Hint 2/3: Look for a word beginning with “${suffix}” — or use just “${current.slice(-2)}” if needed.`;
+ if(routeNext){
+  const amount=overlap(current,routeNext);
+  const shared=current.slice(-amount);
+  if(state.hints===1){
+   message=`Hint 1/3: Try a ${routeNext.length}-letter word beginning with “${shared}”. That gives you one route toward “${state.puzzle.target}”.`;
+  }else if(state.hints===2){
+   const pattern=Array.from({length:routeNext.length},(_,i)=>i===0?routeNext[0]:i===routeNext.length-1?routeNext.at(-1):"＿").join(" ");
+   message=`Hint 2/3: One possible next word has ${routeNext.length} letters: ${pattern}. It shares ${amount} letters with “${current}”.`;
+  }else{
+   message=`Hint 3/3: Try “${routeNext}”. It connects to “${current}” and leads along a valid sample route toward “${state.puzzle.target}”. Other valid words are still accepted.`;
+  }
  }else{
-  if(routeNext)message=`Hint 3/3: One possible next word is “${routeNext}”. Other valid words work too.`;
-  else if(suggestion)message=`Hint 3/3: “${suggestion}” is one possible next word (${overlap(current,suggestion)} letters overlap). You can use any other valid word too.`;
-  else message=`Hint 3/3: Keep the final 2 letters of “${current}” together at the start of your next word. Any dictionary-valid continuation is allowed.`;
+  // The curated vocabulary may not contain a route from an unusual player
+  // word. Still make the clues specific to the current word and destination.
+  const suffix=current.slice(-Math.min(3,current.length));
+  const candidates=[...new Set([
+   ...(state.puzzle.path||[]),
+   ...[...dailyPuzzles,...practicePuzzles].flatMap(p=>p.path||[])
+  ])].filter(w=>w!==current&&overlap(current,w)>=2);
+  const candidate=candidates.sort((a,b)=>overlap(current,b)-overlap(current,a)||a.length-b.length)[0];
+  if(state.hints===1){
+   message=`Hint 1/3: Your next word must start with at least “${current.slice(-2)}”. Try carrying over “${suffix}” for a stronger connection.`;
+  }else if(state.hints===2){
+   message=candidate?`Hint 2/3: A word from the game's sample vocabulary that fits is ${candidate.length} letters long and starts with “${candidate[0]}”.`:`Hint 2/3: Look for a word beginning with “${suffix}”. Your current word is “${current}”.`;
+  }else{
+   message=candidate?`Hint 3/3: “${candidate}” is a valid overlap with “${current}”. It may not be the shortest route to “${state.puzzle.target}”, but it is a possible next move.`:`Hint 3/3: No sample-vocabulary continuation was found from “${current}”. Remember, any English word with a 2+ letter overlap is allowed.`;
+  }
  }
  save();setFeedback(message);render();
 }
