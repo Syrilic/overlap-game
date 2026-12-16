@@ -126,32 +126,136 @@ input:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(167,139,250,.15
 <div class="result" id="result"><h2>Chain complete!</h2><p id="resultText">You connected the words.</p><button class="secondary" id="shareBtn">Share result</button></div>
 </section>
 <section class="stats"><div class="stat"><strong id="playedStat">0</strong><span id="playedLabel">DAILY PLAYED</span></div><div class="stat"><strong id="streakStat">0</strong><span id="streakLabel">CURRENT STREAK</span></div><div class="stat"><strong id="bestStat">0</strong><span id="bestLabel">BEST STREAK</span></div></section>
-<p class="below" id="belowText">A new word connection every day · Puzzle changes at midnight UTC</p><footer>OVERLAP · A daily word-chain experiment</footer></main>
-<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against two online word references.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Hints get progressively stronger: overlap clue, first letter, then a suggested next word along a verified sample route.</li><li>Choose Easy, Medium, or Hard before playing. Daily puzzles are shared by everyone at each difficulty; Practice gives you fresh puzzles.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Word checking uses Dictionary API with Wiktionary as a broader fallback. Internet access is required.</p></div></div>
+<p class="below" id="belowText">120 curated puzzles · A new daily connection at each difficulty</p><footer>OVERLAP · A daily word-chain experiment</footer></main>
+<div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against two online word references.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Hints get progressively stronger: overlap clue, first letter, then a suggested next word along a verified sample route.</li><li>Choose Easy, Medium, or Hard before playing. There are 120 curated sample routes — 40 per difficulty. Daily puzzles are shared by everyone at each difficulty; Practice draws from the same difficulty-specific database.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Word checking uses Dictionary API with Wiktionary as a broader fallback. Internet access is required.</p></div></div>
 <div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="statsModal">Close</button><h2>Your statistics</h2><p id="statsDetails">Stats are saved in this browser.</p></div></div>
 <script>
 (()=>{
 const $=id=>document.getElementById(id), DAY=86400000, STORE="overlap-v4";
 const dailyPuzzles=[
+ // 120 curated sample routes: 40 Easy, 40 Medium, 40 Hard.
  {start:"SING",target:"THORN",path:["SING","INGOT","GOTH","THORN"]},
  {start:"CRANE",target:"GEAR",path:["CRANE","NEED","EDGE","GEAR"]},
+ {start:"MOTHER",target:"HERE",path:["MOTHER","OTHER","HER","HERE"]},
+ {start:"WOMAN",target:"THERE",path:["WOMAN","ANOTHER","OTHER","THERE"]},
+ {start:"FATHER",target:"REPLIED",path:["FATHER","HER","HERE","REPLIED"]},
+ {start:"HORSE",target:"STATES",path:["HORSE","SEVERAL","ALMOST","STATES"]},
+ {start:"HOUSE",target:"STOOD",path:["HOUSE","SEVERAL","ALMOST","STOOD"]},
+ {start:"POWER",target:"RESULTS",path:["POWER","WERE","RESULT","RESULTS"]},
+ {start:"MOTHER",target:"HERSELF",path:["MOTHER","OTHER","HER","HERSELF"]},
+ {start:"SMILE",target:"THAT",path:["SMILE","LEAST","STRENGTH","THAT"]},
+ {start:"EARTH",target:"HISTORY",path:["EARTH","THIS","HIS","HISTORY"]},
+ {start:"FATHER",target:"RECEIVED",path:["FATHER","HER","HERE","RECEIVED"]},
+ {start:"WHITE",target:"VERY",path:["WHITE","TERRIBLE","LEAVE","VERY"]},
+ {start:"BRIDGE",target:"SOME",path:["BRIDGE","GENERAL","ALSO","SOME"]},
+ {start:"TABLE",target:"TELL",path:["TABLE","LEAST","STATE","TELL"]},
+ {start:"CHILD",target:"SHOULD",path:["CHILD","CHILDREN","ENGLISH","SHOULD"]},
+ {start:"WOMAN",target:"THINGS",path:["WOMAN","MANY","ANYTHING","THINGS"]},
+ {start:"HORSE",target:"ENEMY",path:["HORSE","SEE","SEEN","ENEMY"]},
+ {start:"FIRE",target:"TURNED",path:["FIRE","RETURN","RETURNED","TURNED"]},
+ {start:"PAPER",target:"CERTAIN",path:["PAPER","PERSON","ONCE","CERTAIN"]},
+ {start:"MARCH",target:"LEFT",path:["MARCH","CHAPTER","TERRIBLE","LEFT"]},
+ {start:"MOTHER",target:"RESULT",path:["MOTHER","HER","HERE","RESULT"]},
+ {start:"POWER",target:"TURN",path:["POWER","WERE","RETURN","TURN"]},
+ {start:"WATER",target:"TERMS",path:["WATER","TERRIBLE","LETTER","TERMS"]},
+ {start:"FATHER",target:"REALLY",path:["FATHER","HER","HERE","REALLY"]},
+ {start:"MONEY",target:"PEOPLE",path:["MONEY","EYES","ESCAPE","PEOPLE"]},
+ {start:"WHITE",target:"MYSELF",path:["WHITE","TEN","ENEMY","MYSELF"]},
+ {start:"TEA",target:"GENERAL",path:["TEA","EACH","CHANGE","GENERAL"]},
+ {start:"BRIDGE",target:"SOMETHING",path:["BRIDGE","GENERAL","ALSO","SOMETHING"]},
+ {start:"HOUSE",target:"THOUGHT",path:["HOUSE","SEVERAL","ALTHOUGH","THOUGHT"]},
+ {start:"WALL",target:"WERE",path:["WALL","ALLOW","LOWER","WERE"]},
+ {start:"DOOR",target:"SOUTH",path:["DOOR","ORIGINAL","ALSO","SOUTH"]},
+ {start:"SMILE",target:"LEAVE",path:["SMILE","LETTER","TERRIBLE","LEAVE"]},
+ {start:"HORSE",target:"ONLY",path:["HORSE","SECOND","CONDITION","ONLY"]},
+ {start:"TABLE",target:"TERRIBLE",path:["TABLE","ABLE","LETTER","TERRIBLE"]},
+ {start:"WOMAN",target:"THING",path:["WOMAN","MANY","ANYTHING","THING"]},
+ {start:"CHILD",target:"SHALL",path:["CHILD","CHILDREN","ENGLISH","SHALL"]},
+ {start:"EARTH",target:"ONCE",path:["EARTH","THAT","ATTENTION","ONCE"]},
+ {start:"HEART",target:"EYES",path:["HEART","EARTH","THEY","EYES"]},
+ {start:"FIRE",target:"TURNING",path:["FIRE","RETURN","TURN","TURNING"]},
+ {start:"STONE",target:"TSHIRT",path:["STONE","NEST","STAR","ARTS","TSHIRT"]},
+ {start:"FROST",target:"PEPPER",path:["FROST","STEM","EMPTY","TYPE","PEPPER"]},
+ {start:"HEART",target:"MARCH",path:["HEART","ARTS","TSAR","AROMA","MARCH"]},
+ {start:"PLANE",target:"TSHIRT",path:["PLANE","NEST","STAR","ARTS","TSHIRT"]},
+ {start:"PAPER",target:"INTO",path:["PAPER","PERSON","ONCE","CERTAIN","INTO"]},
+ {start:"ROAD",target:"TODAY",path:["ROAD","ADVANCE","CERTAIN","INTO","TODAY"]},
+ {start:"FLOOR",target:"UNDER",path:["FLOOR","ORIGINAL","ALSO","SOUND","UNDER"]},
+ {start:"MARCH",target:"LONG",path:["MARCH","CHANGE","GENERAL","ALONG","LONG"]},
+ {start:"HOUSE",target:"LONGER",path:["HOUSE","SEVERAL","ALONG","LONG","LONGER"]},
+ {start:"TEA",target:"ISSUE",path:["TEA","EARTH","THIS","HIS","ISSUE"]},
+ {start:"WATER",target:"STATES",path:["WATER","TERRIBLE","LEAST","STATE","STATES"]},
+ {start:"MONEY",target:"ALSO",path:["MONEY","EYES","YES","ESSENTIAL","ALSO"]},
+ {start:"POWER",target:"THIN",path:["POWER","WERE","REST","STRENGTH","THIN"]},
+ {start:"DOOR",target:"TIMES",path:["DOOR","ORIGINAL","ALSO","SOMETIMES","TIMES"]},
+ {start:"WALL",target:"READ",path:["WALL","ALLOW","LOWER","WERE","READ"]},
+ {start:"EARTH",target:"STORY",path:["EARTH","THIS","HIS","HISTORY","STORY"]},
+ {start:"BRIDGE",target:"NEXT",path:["BRIDGE","GENERAL","ALSO","SOMEONE","NEXT"]},
+ {start:"ROAD",target:"ALWAYS",path:["ROAD","ADVANCE","CERTAIN","INTERNAL","ALWAYS"]},
+ {start:"FLOOR",target:"TERM",path:["FLOOR","ORIGINAL","ALMOST","STATE","TERM"]},
+ {start:"WOMAN",target:"ADDED",path:["WOMAN","ANOTHER","THERE","READ","ADDED"]},
+ {start:"MOTHER",target:"STILL",path:["MOTHER","OTHER","HERE","REST","STILL"]},
+ {start:"HOUSE",target:"ONCE",path:["HOUSE","SEVERAL","ALSO","SOON","ONCE"]},
+ {start:"HEART",target:"HANDS",path:["HEART","EARTH","THAN","HAND","HANDS"]},
+ {start:"FATHER",target:"MOVED",path:["FATHER","HER","HERE","REMOVED","MOVED"]},
+ {start:"CHILD",target:"SHOULDERS",path:["CHILD","CHILDREN","ENGLISH","SHOULD","SHOULDERS"]},
+ {start:"TABLE",target:"SEEING",path:["TABLE","LEAVE","VESSEL","ELSE","SEEING"]},
+ {start:"SMILE",target:"ENEMY",path:["SMILE","LEAST","STATE","TEN","ENEMY"]},
+ {start:"MONEY",target:"ALREADY",path:["MONEY","EYES","YES","ESSENTIAL","ALREADY"]},
+ {start:"WHITE",target:"ELECTION",path:["WHITE","TERRIBLE","LEAVE","VESSEL","ELECTION"]},
+ {start:"TEA",target:"ESSENTIAL",path:["TEA","EARTH","THEY","EYES","ESSENTIAL"]},
+ {start:"HORSE",target:"TONE",path:["HORSE","SERVICE","CERTAIN","INTO","TONE"]},
+ {start:"WALL",target:"REST",path:["WALL","ALLOW","LOWER","WERE","REST"]},
+ {start:"PAPER",target:"CELLS",path:["PAPER","PAPERS","PERSON","ONCE","CELLS"]},
+ {start:"FIRE",target:"EVERYBODY",path:["FIRE","REAL","ALONE","NEVER","EVERYBODY"]},
+ {start:"DOOR",target:"OUGHT",path:["DOOR","ORIGINAL","ALTHOUGH","THOUGH","OUGHT"]},
+ {start:"EARTH",target:"LYING",path:["EARTH","THAT","ATTENTION","ONLY","LYING"]},
+ {start:"MARCH",target:"ENDS",path:["MARCH","CHANGE","GENTLEMEN","MEN","ENDS"]},
+ {start:"BRIDGE",target:"NEVER",path:["BRIDGE","GEORGE","GENERAL","ALONE","NEVER"]},
+ {start:"WATER",target:"ALONE",path:["WATER","TERRIBLE","LESS","ESSENTIAL","ALONE"]},
+ {start:"POWER",target:"CERTAINLY",path:["POWER","WERE","REASON","ONCE","CERTAINLY"]},
  {start:"CASTLE",target:"DEBUT",path:["CASTLE","LEMON","ONION","IONIC","ICICLE","LEADER","ERODE","DEBUT"]},
  {start:"PLANT",target:"ONWARD",path:["PLANT","ANTIC","TICKLE","LEMON","ONION","ONWARD"]},
- {start:"STONE",target:"TSHIRT",path:["STONE","NEST","STAR","ARTS","TSHIRT"]},
- {start:"FROST",target:"PEPPER",path:["FROST","STEM","EMPTY","TYPE","PEPPER"]},
- {start:"HEART",target:"MARCH",path:["HEART","ARTS","TSAR","AROMA","MARCH"]},
- {start:"BLOOD",target:"BITTER",path:["BLOOD","ODD","ODOR","ORBIT","BITTER"]},
- {start:"PLANE",target:"TSHIRT",path:["PLANE","NEST","STAR","ARTS","TSHIRT"]},
- {start:"SHARE",target:"REACT",path:["SHARE","REACT","ACTOR","ORBIT"]} // filtered below if path target isn't last
+ {start:"PAPER",target:"THROUGH",path:["PAPER","PERSON","ONCE","CERTAIN","INTEREST","STRENGTH","THROUGH"]},
+ {start:"FLOOR",target:"METHODS",path:["FLOOR","ORIGINAL","ALSO","SOME","METHOD","METHODS"]},
+ {start:"FATHER",target:"TILL",path:["FATHER","HER","HERE","REST","STILL","TILL"]},
+ {start:"WATER",target:"ATTENDED",path:["WATER","TERRIBLE","LEAST","STRENGTH","THAT","ATTENDED"]},
+ {start:"ROAD",target:"ALTHOUGH",path:["ROAD","ADJACENT","ENTER","TERRIBLE","LESS","ESSENTIAL","ALTHOUGH"]},
+ {start:"HEART",target:"ORDERS",path:["HEART","EARTH","THEM","EMPEROR","ORDER","ORDERS"]},
+ {start:"WOMAN",target:"RETURNED",path:["WOMAN","ANOTHER","HER","HERE","RETURN","RETURNED"]},
+ {start:"MONEY",target:"ATTENTION",path:["MONEY","EYE","YEAR","EARTH","THAT","ATTENTION"]},
+ {start:"TABLE",target:"TOGETHER",path:["TABLE","LETTER","TERRIBLE","LEAVE","VEIN","INTO","TOGETHER"]},
+ {start:"SMILE",target:"THEIR",path:["SMILE","LESS","ESSENTIAL","ALSO","SOUTH","THEIR"]},
+ {start:"FIRE",target:"REST",path:["FIRE","REMAIN","INTO","TOGETHER","HER","HERE","REST"]},
+ {start:"TEA",target:"LESS",path:["TEA","EARTH","THEY","EYES","ESCAPE","PEOPLE","LESS"]},
+ {start:"BRIDGE",target:"ENTERED",path:["BRIDGE","GENERAL","ALSO","SOME","MEN","ENTERED"]},
+ {start:"MARCH",target:"SHOULDER",path:["MARCH","CHILD","CHILDREN","ENGLISH","SHOULD","SHOULDER"]},
+ {start:"HORSE",target:"INTO",path:["HORSE","SECOND","CONDITION","ONCE","CERTAIN","INTO"]},
+ {start:"WHITE",target:"MARKED",path:["WHITE","TEA","EARTH","THERE","REMARKED","MARKED"]},
+ {start:"DOOR",target:"SOUTHERN",path:["DOOR","ORIGINAL","ALMOST","STRANGE","GENERAL","ALSO","SOUTHERN"]},
+ {start:"WALL",target:"SOLDIERS",path:["WALL","ALLOW","LOWER","WERE","REAL","ALSO","SOLDIERS"]},
+ {start:"POWER",target:"INCREASED",path:["POWER","WERE","REASON","ONCE","CERTAIN","INCREASED"]},
+ {start:"CHILD",target:"OTHER",path:["CHILD","CHILDREN","ENGLISH","SHOT","HOT","OTHER"]},
+ {start:"FLOOR",target:"THOUGHTS",path:["FLOOR","ORIGINAL","ALTHOUGH","THOUGH","THOUGHT","THOUGHTS"]},
+ {start:"MOTHER",target:"TERRIBLE",path:["MOTHER","HER","HERE","REST","STATE","TERRIBLE"]},
+ {start:"EARTH",target:"STEPS",path:["EARTH","THAT","ATTENTION","ONCE","CERTAIN","INTEREST","STEPS"]},
+ {start:"WOMAN",target:"EVERYONE",path:["WOMAN","MANY","ANYONE","NEVER","EVERY","EVERYONE"]},
+ {start:"WATER",target:"TOLD",path:["WATER","TERRIBLE","LEAVE","VEIN","INTO","TOLD"]},
+ {start:"HEART",target:"EVENTS",path:["HEART","EARTH","THESE","SEVEN","EVEN","EVENTS"]},
+ {start:"MONEY",target:"SOON",path:["MONEY","EYES","YES","ESSENTIAL","ALSO","SOON"]},
+ {start:"TABLE",target:"STRANGE",path:["TABLE","LETTER","TERRIBLE","LEAST","EAST","STRANGE"]},
+ {start:"TEA",target:"PERHAPS",path:["TEA","EARTH","THEY","EYES","ESCAPE","PERHAPS"]},
+ {start:"PAPER",target:"STAFF",path:["PAPER","PAPERS","PERSON","ONCE","CERTAIN","INTEREST","STAFF"]},
+ {start:"MARCH",target:"TOWARD",path:["MARCH","CHANGES","ESCAPE","PEACE","CERTAIN","INTO","TOWARD"]},
+ {start:"WALL",target:"RESULTING",path:["WALL","ALLOW","LOWER","WERE","RESULT","RESULTING"]},
+ {start:"WHITE",target:"ALMOST",path:["WHITE","TEA","EAST","STAGE","GEORGE","GENERAL","ALMOST"]},
+ {start:"SMILE",target:"ARMS",path:["SMILE","LESS","ESSENTIAL","ALSO","SOMEONE","NEAR","ARMS"]},
+ {start:"DOOR",target:"ENTER",path:["DOOR","ORIGINAL","ALSO","SOFT","OFTEN","ENTER"]},
+ {start:"HOUSE",target:"INDEED",path:["HOUSE","SERIES","ESCAPE","PERSON","ONCE","CERTAIN","INDEED"]},
+ {start:"FATHER",target:"INFLUENCE",path:["FATHER","THERE","REASON","ONCE","CERTAIN","INFLUENCE"]},
+ {start:"HORSE",target:"NEED",path:["HORSE","SEVERAL","ALONE","NEVER","EVER","EVERYONE","NEED"]}
 ];
-const practicePuzzles=[
- {start:"STONE",target:"TSHIRT",path:["STONE","NEST","STAR","ARTS","TSHIRT"]},
- {start:"FROST",target:"PEPPER",path:["FROST","STEM","EMPTY","TYPE","PEPPER"]},
- {start:"HEART",target:"MARCH",path:["HEART","ARTS","TSAR","AROMA","MARCH"]},
- {start:"BLOOD",target:"BITTER",path:["BLOOD","ODD","ODOR","ORBIT","BITTER"]},
- {start:"PLANE",target:"TSHIRT",path:["PLANE","NEST","STAR","ARTS","TSHIRT"]},
- {start:"SHELF",target:"FERRY",path:["SHELF","ELF","...","...","FERRY"]}
-];
+const practicePuzzles=[];
 // Difficulty is based on the length of a verified sample route.
 const difficultyRules={
  easy:{min:3,max:3,label:"Easy",description:"Three-step sample chains to get started."},
@@ -183,10 +287,15 @@ if(store.practice.current&&!Object.keys(store.practice.byDifficulty).length){
  store.practice.byDifficulty[oldLevel]=old;
 }
 let state={mode:"daily",difficulty:"easy",puzzle:null,words:[],hints:0,won:false,busy:false};
-function getDailyRecord(){const day=store.daily[dateKey]||{};return day.byDifficulty?.[state.difficulty]||{};}
+function getDailyRecord(){
+ const day=store.daily[dateKey]||{},record=day.byDifficulty?.[state.difficulty];
+ // A saved chain belongs only to the exact daily start/finish pair.
+ // Older saves did not store that identity, so they safely start fresh after this database upgrade.
+ return record&&record.start===state.puzzle.start&&record.target===state.puzzle.target?record:{};
+}
 function save(){
  if(state.mode==="daily"){
-  const day=store.daily[dateKey]||{};day.byDifficulty||={};day.byDifficulty[state.difficulty]={words:state.words,hints:state.hints,won:state.won};store.daily[dateKey]=day;
+  const day=store.daily[dateKey]||{};day.byDifficulty||={};day.byDifficulty[state.difficulty]={words:state.words,hints:state.hints,won:state.won,start:state.puzzle.start,target:state.puzzle.target};store.daily[dateKey]=day;
  }else{
   store.practice.byDifficulty||={};store.practice.byDifficulty[state.difficulty]={words:state.words,hints:state.hints,won:state.won,puzzle:state.puzzle};
   store.practice.current=store.practice.byDifficulty[state.difficulty];
@@ -203,7 +312,7 @@ function choosePracticePuzzle(difficulty){
 }
 function updateDifficultyUI(){
  document.querySelectorAll("[data-difficulty]").forEach(b=>{const active=b.dataset.difficulty===state.difficulty;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
- const d=difficultyRules[state.difficulty];$("difficultyDesc").textContent=d.label+" · "+d.description;
+ const d=difficultyRules[state.difficulty];$("difficultyDesc").textContent=d.label+" · "+d.description+" "+puzzleBank(state.difficulty).length+" puzzles in rotation.";
 }
 function loadMode(mode){
  if(state.puzzle&&state.words.length)save();
@@ -223,7 +332,7 @@ function loadMode(mode){
  $("dateLabel").textContent=mode==="daily"?today.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}).toUpperCase():"UNLIMITED PRACTICE";
  const level=difficultyRules[state.difficulty].label;
  $("modeNote").textContent=mode==="daily"?`Today's ${level.toLowerCase()} puzzle · Same words for everyone`:`${level} practice puzzle · Find your own route`;
- $("belowText").textContent=mode==="daily"?"A new word connection every day · Puzzle changes at midnight UTC":"Practice mode · Press Restart for another puzzle at this difficulty";
+ $("belowText").textContent=mode==="daily"?"120 curated puzzles · A new daily connection at each difficulty":"Practice mode · Press Restart for another puzzle at this difficulty";
  $("startWord").textContent=state.puzzle.start;$("targetWord").textContent=state.puzzle.target;
  updateDifficultyUI();render();setFeedback(state.won?"Nicely connected!":`Find a valid word that overlaps with ${state.puzzle.start}.`);
 }
