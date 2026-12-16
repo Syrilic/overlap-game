@@ -98,6 +98,12 @@ input:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(167,139,250,.15
 .modal p,.modal li{color:var(--muted);line-height:1.6;font-size:.92rem}
 .close{float:right}
 
+.profile-card{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel-2)}
+.profile-card h3{margin:0 0 10px;font-size:1rem}
+.profile-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.profile-metric{padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.profile-metric strong{display:block;font-size:1.2rem;color:#e9ddff}
+.profile-metric span{font-size:.68rem;color:var(--muted);letter-spacing:.05em}
 #multiplayerPanel h2{letter-spacing:-.04em}
 #multiplayerPanel input{text-transform:none;letter-spacing:0}
 #leaderboardList .leader-row{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;margin-top:7px;border:1px solid var(--line);border-radius:11px;background:#100e1c}
@@ -195,7 +201,18 @@ body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916
   </div>
   <div id="signedInArea" style="display:none;margin-top:16px">
     <p id="accountLabel" class="subtitle"></p>
-    <button class="secondary" id="signOutBtn" type="button">Log out</button>
+    <div class="profile-card">
+      <h3>Your player profile</h3>
+      <div class="entry"><input id="profileUsername" maxlength="24" placeholder="PLAYER NAME" aria-label="Player username"><button class="secondary" id="saveProfileBtn" type="button">Save name</button></div>
+      <p class="subtitle" id="profileFeedback" style="font-size:.78rem;margin:8px 0 0">Your name appears in multiplayer rooms and leaderboards.</p>
+      <div class="profile-metrics">
+        <div class="profile-metric"><strong id="profileDailyWins">0</strong><span>DAILY WINS</span></div>
+        <div class="profile-metric"><strong id="profilePracticeWins">0</strong><span>PRACTICE WINS</span></div>
+        <div class="profile-metric"><strong id="profileOnlineWins">0</strong><span>MULTIPLAYER WINS</span></div>
+        <div class="profile-metric"><strong id="profileBestMoves">—</strong><span>BEST MOVES</span></div>
+      </div>
+    </div>
+    <button class="secondary" id="signOutBtn" type="button" style="margin-top:12px">Log out</button>
   </div>
   <p class="feedback" id="cloudFeedback" aria-live="polite"></p>
   <div id="multiplayerTools" style="display:none;margin-top:12px">
@@ -548,9 +565,50 @@ function render(){
  $("bestLabel").textContent=state.mode==="daily"?"BEST STREAK":"TOTAL WINS";
 }
 function renderStats(){
- if(state.mode==="daily"){$("playedStat").textContent=store.stats.played;$ ("streakStat").textContent=store.stats.streak;$("bestStat").textContent=store.stats.best;$("statsDetails").textContent=`Daily — Played: ${store.stats.played} · Wins: ${store.stats.wins} · Current streak: ${store.stats.streak} · Best streak: ${store.stats.best}.`;}
- else{$("playedStat").textContent=store.practice.played;$ ("streakStat").textContent=store.practice.wins;$("bestStat").textContent=store.practice.wins;$("statsDetails").textContent=`Practice — Puzzles completed: ${store.practice.wins}. Daily streaks are tracked separately.`;}
- renderThemes();
+ if(state.mode==="daily"){
+  $("playedStat").textContent=store.stats.played;$("streakStat").textContent=store.stats.streak;$("bestStat").textContent=store.stats.best;
+  $("statsDetails").textContent=`Daily — Played: ${store.stats.played} · Wins: ${store.stats.wins} · Current streak: ${store.stats.streak} · Best streak: ${store.stats.best}. Practice — Played: ${store.practice.played} · Wins: ${store.practice.wins}.`;
+ }else{
+  $("playedStat").textContent=store.practice.played;$("streakStat").textContent=store.practice.wins;$("bestStat").textContent=store.practice.wins;
+  $("statsDetails").textContent=`Practice — Played: ${store.practice.played} · Wins: ${store.practice.wins}. Daily — Played: ${store.stats.played} · Wins: ${store.stats.wins} · Current streak: ${store.stats.streak} · Best streak: ${store.stats.best}.`;
+ }
+ renderThemes();renderProfileStats();
+}
+function renderProfileStats(onlineWins=null,bestMoves=null){
+ if($("profileDailyWins"))$("profileDailyWins").textContent=store.stats.wins||0;
+ if($("profilePracticeWins"))$("profilePracticeWins").textContent=store.practice.wins||0;
+ if(onlineWins!==null)$("profileOnlineWins").textContent=onlineWins;
+ if(bestMoves!==null)$("profileBestMoves").textContent=bestMoves||"—";
+}
+async function loadPlayerProfile(user){
+ if(!user||!supabaseClient)return;
+ const fallback=user.user_metadata?.username||user.email?.split("@")[0]||"Player";
+ $("profileUsername").value=fallback;renderProfileStats();
+ try{
+  const {data,error}=await supabaseClient.from("profiles").select("username").eq("id",user.id).maybeSingle();
+  if(error)throw error;
+  const username=data?.username||fallback;
+  $("profileUsername").value=username;
+  const {data:score,error:scoreError}=await supabaseClient.from("global_leaderboard").select("games_completed,best_moves").eq("username",username).maybeSingle();
+  if(scoreError)throw scoreError;
+  renderProfileStats(score?.games_completed||0,score?.best_moves||null);
+ }catch(err){$("profileFeedback").textContent="Showing this device's stats. Online profile details couldn't load.";}
+}
+async function savePlayerProfile(){
+ if(!signedInUser)return;
+ const username=$("profileUsername").value.trim().replace(/\\s+/g," ");
+ if(username.length<2||username.length>24)return $("profileFeedback").textContent="Choose a name between 2 and 24 characters.";
+ $("saveProfileBtn").disabled=true;$("profileFeedback").textContent="Saving your player name…";
+ try{
+  const {error:profileError}=await supabaseClient.from("profiles").update({username}).eq("id",signedInUser.id);
+  if(profileError)throw profileError;
+  const {error:authError}=await supabaseClient.auth.updateUser({data:{username}});
+  if(authError)throw authError;
+  signedInUser={...signedInUser,user_metadata:{...signedInUser.user_metadata,username}};
+  $("accountLabel").textContent=`Signed in as ${username}`;
+  $("profileFeedback").textContent="Player name saved!";refreshLeaderboard();
+ }catch(err){$("profileFeedback").textContent="Couldn't save name: "+err.message;}
+ finally{$("saveProfileBtn").disabled=false;}
 }
 async function dictionaryCheck(word){
  // Accept words already present in the game's verified puzzle vocabulary.
@@ -664,7 +722,7 @@ function setAuthUI(user){
  $("signedInArea").style.display=user?"block":"none";
  $("multiplayerTools").style.display=user?"block":"none";
  $("accountLabel").textContent=user?`Signed in as ${user.user_metadata?.username||user.email}`:"";
- if(user){cloudMessage("You're connected to OVERLAP online.","success");refreshLeaderboard();syncDailyProgress(user);if(activeMatchId)restoreActiveMatch();}
+ if(user){cloudMessage("You're connected to OVERLAP online.","success");refreshLeaderboard();syncDailyProgress(user);loadPlayerProfile(user);if(activeMatchId)restoreActiveMatch();}
 }
 async function initializeMultiplayer(){
  if(!supabaseClient){$("connectionStatus").textContent="Connection unavailable";cloudMessage("Supabase library could not load. Check your internet connection.");return;}
@@ -936,6 +994,7 @@ document.querySelectorAll(".modal-backdrop").forEach(m=>m.addEventListener("clic
 $("signUpBtn").addEventListener("click",signUp);
 $("signInBtn").addEventListener("click",signIn);
 $("signOutBtn").addEventListener("click",signOut);
+$("saveProfileBtn").addEventListener("click",savePlayerProfile);
 $("createChallengeBtn").addEventListener("click",createMatch);
 $("joinChallengeBtn").addEventListener("click",joinMatch);
 $("refreshBoardBtn").addEventListener("click",refreshLeaderboard);
