@@ -117,6 +117,36 @@ input:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(167,139,250,.15
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
 
+
+/* OVERLAP streak rewards and selectable themes */
+.streak-card{margin-top:16px}
+.streak-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.streak-number{font-size:2.2rem;font-weight:950;letter-spacing:-.06em;color:var(--purple)}
+.theme-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.theme-option{border:1px solid var(--line);background:#100e1c;color:var(--ink);border-radius:13px;padding:11px 6px;text-align:center;font-size:.75rem;font-weight:850}
+.theme-option.selected{border-color:var(--purple);box-shadow:0 0 0 2px var(--glow)}
+.theme-option:disabled{opacity:.42;cursor:not-allowed}
+.theme-option .theme-emoji{display:block;font-size:1.25rem;margin-bottom:4px}
+.reward-backdrop{display:none;position:fixed;inset:0;background:rgba(5,4,11,.82);backdrop-filter:blur(9px);padding:20px;z-index:8;align-items:center;justify-content:center}
+.reward-backdrop.open{display:flex}
+.reward-modal{width:min(390px,100%);text-align:center;background:linear-gradient(145deg,#2b2143,#141121);border:1px solid #8067b0;border-radius:24px;padding:28px;box-shadow:0 25px 90px rgba(0,0,0,.6)}
+.reward-icon{font-size:3.2rem;margin:8px 0}
+.reward-modal h2{margin:8px 0;color:#f2eaff}
+.reward-modal p{color:#c1b5d5;line-height:1.55}
+body[data-theme="ember"]{--purple:#fb923c;--purple-2:#ea580c;--soft:#422515;--glow:rgba(251,146,60,.22)}
+body[data-theme="ember"] .mode-btn.active,body[data-theme="ember"] .primary{background:linear-gradient(135deg,#fb923c,#c2410c)}
+body[data-theme="ember"] .chip.current{background:linear-gradient(135deg,#c26a2b,#713516);border-color:#fb923c}
+body[data-theme="aurora"]{--purple:#5eead4;--purple-2:#0d9488;--soft:#123b3a;--glow:rgba(94,234,212,.22)}
+body[data-theme="aurora"] .mode-btn.active,body[data-theme="aurora"] .primary{background:linear-gradient(135deg,#5eead4,#0f766e)}
+body[data-theme="aurora"] .chip.current{background:linear-gradient(135deg,#168b82,#115e59);border-color:#5eead4}
+body[data-theme="neon"]{--purple:#f0abfc;--purple-2:#c026d3;--soft:#401743;--glow:rgba(240,171,252,.24)}
+body[data-theme="neon"] .mode-btn.active,body[data-theme="neon"] .primary{background:linear-gradient(135deg,#e879f9,#a21caf)}
+body[data-theme="neon"] .chip.current{background:linear-gradient(135deg,#a832b7,#641b7a);border-color:#f0abfc}
+body[data-theme="royal"]{--purple:#fbbf24;--purple-2:#b45309;--soft:#493714;--glow:rgba(251,191,36,.22)}
+body[data-theme="royal"] .mode-btn.active,body[data-theme="royal"] .primary{background:linear-gradient(135deg,#fbbf24,#a16207)}
+body[data-theme="royal"] .chip.current{background:linear-gradient(135deg,#a87916,#63440b);border-color:#fbbf24}
+@media(max-width:420px){.theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style></head><body>
 <main class="shell">
 <header><div class="brand">over<span>lap</span></div><div class="actions"><button class="icon-btn" id="helpBtn">How to play</button><button class="icon-btn" id="statsBtn">Stats</button></div></header>
@@ -161,9 +191,22 @@ input:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(167,139,250,.15
 </section>
 
 <section class="stats"><div class="stat"><strong id="playedStat">0</strong><span id="playedLabel">DAILY PLAYED</span></div><div class="stat"><strong id="streakStat">0</strong><span id="streakLabel">CURRENT STREAK</span></div><div class="stat"><strong id="bestStat">0</strong><span id="bestLabel">BEST STREAK</span></div></section>
+<section class="panel streak-card" id="streakPanel">
+  <div class="streak-top">
+    <div><div class="eyebrow">DAILY PROGRESS</div><h2 style="margin:6px 0 2px">Your streak <span aria-hidden="true">🔥</span></h2><p class="subtitle" style="font-size:.84rem">Complete the Daily Challenge once a day to keep your streak alive.</p></div>
+    <div style="text-align:right"><div class="streak-number" id="dailyStreakNumber">0</div><div class="hint-count">DAY STREAK</div></div>
+  </div>
+  <div style="height:8px;background:#100e1c;border-radius:99px;overflow:hidden;margin-top:16px"><div id="streakProgress" style="height:100%;width:0%;background:linear-gradient(90deg,var(--purple),var(--purple-2));border-radius:99px;transition:width .3s"></div></div>
+  <p class="feedback" id="streakNext" style="text-align:left;margin-top:8px">Your first reward unlocks at 3 days.</p>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:18px;flex-wrap:wrap"><strong>Unlockable themes</strong><span class="hint-count" id="themeUnlockCount">0/4 unlocked</span></div>
+  <div class="theme-grid" id="themeGrid"></div>
+</section>
 <p class="below" id="belowText">120 curated puzzles · A new daily connection at each difficulty</p><footer>OVERLAP · A daily word-chain experiment</footer></main>
 <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="helpModal">Close</button><h2>How to play</h2><p>Connect START to FINISH by adding words in between.</p><ul><li>Every submitted word is checked against two online word references.</li><li>The last 2+ letters of your current word must match the first letters of your next word.</li><li>Longer overlaps are allowed.</li><li>Any valid word chain works—you are not locked into one answer.</li><li>Hints get progressively stronger: overlap clue, first letter, then a suggested next word along a verified sample route.</li><li>Choose Easy, Medium, or Hard before playing. There are 120 curated sample routes — 40 per difficulty. Daily puzzles are shared by everyone at each difficulty; Practice draws from the same difficulty-specific database.</li></ul><p><strong>Example:</strong> SING → INGOT → GOTH → THORN.</p><p>Word checking uses Dictionary API with Wiktionary as a broader fallback. Internet access is required.</p></div></div>
 <div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true"><div class="modal"><button class="icon-btn close" data-close="statsModal">Close</button><h2>Your statistics</h2><p id="statsDetails">Stats are saved in this browser.</p></div></div>
+<div class="reward-backdrop" id="rewardModal" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
+  <div class="reward-modal"><div class="eyebrow">STREAK MILESTONE</div><div class="reward-icon" id="rewardIcon">🔥</div><h2 id="rewardTitle">New theme unlocked!</h2><p id="rewardText">You've reached a new milestone.</p><button class="primary" id="claimRewardBtn" type="button" style="padding:13px 20px">Use new theme</button><button class="text-btn" id="dismissRewardBtn" type="button" style="display:block;margin:10px auto 0">Maybe later</button></div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
@@ -311,9 +354,9 @@ const allPuzzles=[...dailyPuzzles,...practicePuzzles];
 function puzzleBank(difficulty){return [...new Map(allPuzzles.filter(p=>validPuzzle(p,difficultyRules[difficulty].min,difficultyRules[difficulty].max)).map(p=>[p.start+"|"+p.target,p])).values()];}
 const now=new Date(),today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
 const dateKey=today.toISOString().slice(0,10),epoch=Math.floor(today.getTime()/DAY);
-let store={daily:{},practice:{played:0,wins:0,current:null,byDifficulty:{}},stats:{played:0,wins:0,streak:0,best:0,lastPlayed:null}};
+let store={daily:{},practice:{played:0,wins:0,current:null,byDifficulty:{}},stats:{played:0,wins:0,streak:0,best:0,lastPlayed:null,unlockedThemes:[],activeTheme:"default"}};
 try{store=Object.assign(store,JSON.parse(localStorage.getItem(STORE))||{});}catch{}
-store.daily||={};store.practice||={played:0,wins:0,current:null};store.stats||={played:0,wins:0,streak:0,best:0,lastPlayed:null};
+store.daily||={};store.practice||={played:0,wins:0,current:null};store.stats||={played:0,wins:0,streak:0,best:0,lastPlayed:null,unlockedThemes:[],activeTheme:"default"};store.stats.unlockedThemes||=[];store.stats.activeTheme||="default";
 store.practice.byDifficulty||={};
 // Migrate progress from the previous single-difficulty save format.
 const oldDaily=store.daily[dateKey];
@@ -327,6 +370,75 @@ if(store.practice.current&&!Object.keys(store.practice.byDifficulty).length){
  store.practice.byDifficulty[oldLevel]=old;
 }
 let state={mode:"daily",difficulty:"easy",puzzle:null,words:[],hints:0,won:false,busy:false};
+
+const rewardThemes=[
+ {id:"ember",days:3,name:"Ember",emoji:"🔥"},
+ {id:"aurora",days:7,name:"Aurora",emoji:"🌌"},
+ {id:"neon",days:14,name:"Neon",emoji:"✨"},
+ {id:"royal",days:30,name:"Royal",emoji:"👑"}
+];
+function effectiveStreak(){
+ const last=store.stats.lastPlayed;if(!last)return 0;
+ const gap=Math.round((Date.parse(dateKey+"T00:00:00Z")-Date.parse(last+"T00:00:00Z"))/DAY);
+ return gap<=1?store.stats.streak:0;
+}
+function applyTheme(){
+ const id=store.stats.activeTheme||"default";
+ document.body.dataset.theme=rewardThemes.some(t=>t.id===id&&store.stats.unlockedThemes.includes(id))?id:"default";
+}
+function renderThemes(){
+ const unlocked=store.stats.unlockedThemes||[];$("themeUnlockCount").textContent=unlocked.length+"/4 unlocked";
+ $("themeGrid").replaceChildren();
+ [{id:"default",name:"Classic",emoji:"💜",days:0},...rewardThemes].forEach(t=>{
+  const available=t.id==="default"||unlocked.includes(t.id),b=document.createElement("button");
+  b.type="button";b.className="theme-option"+((store.stats.activeTheme||"default")===t.id?" selected":"");
+  b.disabled=!available;b.setAttribute("aria-label",available?`Use ${t.name} theme`:`${t.name} theme unlocks at ${t.days} day streak`);
+  const emoji=document.createElement("span");emoji.className="theme-emoji";emoji.textContent=available?t.emoji:"🔒";
+  const label=document.createElement("span");label.textContent=available?t.name:`${t.days} days`;
+  b.append(emoji,label);b.addEventListener("click",()=>{if(!available)return;store.stats.activeTheme=t.id;applyTheme();save();if(signedInUser)persistDailyProgress(signedInUser);renderThemes();});
+  $("themeGrid").append(b);
+ });
+ const streak=effectiveStreak(),next=rewardThemes.find(t=>!unlocked.includes(t.id));
+ $("dailyStreakNumber").textContent=streak;
+ if(next){$("streakProgress").style.width=Math.min(100,streak/next.days*100)+"%";$("streakNext").textContent=`${Math.max(0,next.days-streak)} more ${next.days-streak===1?"day":"days"} until ${next.name} unlocks.`;}
+ else{$("streakProgress").style.width="100%";$("streakNext").textContent="All milestone themes unlocked. You're a legend!";}
+ applyTheme();
+}
+function unlockThemeForStreak(streak){
+ const reward=rewardThemes.find(t=>t.days===streak&&!store.stats.unlockedThemes.includes(t.id));
+ if(reward)store.stats.unlockedThemes.push(reward.id);return reward||null;
+}
+function showReward(reward){
+ if(!reward)return;
+ $("rewardIcon").textContent=reward.emoji;$("rewardTitle").textContent=reward.name+" theme unlocked!";
+ $("rewardText").textContent=`You reached a ${reward.days}-day Daily Challenge streak. Your new theme is ready to use!`;
+ $("claimRewardBtn").onclick=()=>{store.stats.activeTheme=reward.id;applyTheme();save();if(signedInUser)persistDailyProgress(signedInUser);renderThemes();$("rewardModal").classList.remove("open");};
+ $("dismissRewardBtn").onclick=()=>$("rewardModal").classList.remove("open");$("rewardModal").classList.add("open");
+}
+async function syncDailyProgress(user){
+ if(!user||!supabaseClient)return;
+ try{
+  const {data,error}=await supabaseClient.from("profiles").select("daily_streak,best_daily_streak,last_daily_completed,unlocked_themes,active_theme").eq("id",user.id).maybeSingle();
+  if(error)throw error;
+  if(data){
+   const remoteLast=data.last_daily_completed||null,localLast=store.stats.lastPlayed||null;
+   if(remoteLast&&(!localLast||remoteLast>localLast)){store.stats.lastPlayed=remoteLast;store.stats.streak=data.daily_streak||0;store.stats.best=Math.max(store.stats.best,data.best_daily_streak||0);}
+   else if(localLast&&(!remoteLast||localLast>remoteLast)){await persistDailyProgress(user);}
+   else if(remoteLast===localLast){store.stats.streak=Math.max(store.stats.streak,data.daily_streak||0);store.stats.best=Math.max(store.stats.best,data.best_daily_streak||0);}
+   store.stats.unlockedThemes=[...new Set([...(store.stats.unlockedThemes||[]),...(data.unlocked_themes||[])])];
+   if(data.active_theme&&(store.stats.unlockedThemes.includes(data.active_theme)||data.active_theme==="default"))store.stats.activeTheme=data.active_theme;
+   save();
+  }
+ }catch(err){console.warn("Daily progress cloud sync unavailable; keeping this device's saved progress.",err);}
+ renderThemes();renderStats();
+}
+async function persistDailyProgress(user=signedInUser){
+ if(!user||!supabaseClient)return;
+ const payload={daily_streak:store.stats.streak,best_daily_streak:store.stats.best,last_daily_completed:store.stats.lastPlayed,unlocked_themes:store.stats.unlockedThemes||[],active_theme:store.stats.activeTheme||"default"};
+ const {error}=await supabaseClient.from("profiles").update(payload).eq("id",user.id);
+ if(error)console.warn("Could not sync streak progress to Supabase:",error.message);
+}
+
 function getDailyRecord(){
  const day=store.daily[dateKey]||{},record=day.byDifficulty?.[state.difficulty];
  // A saved chain belongs only to the exact daily start/finish pair.
@@ -394,6 +506,7 @@ function render(){
 function renderStats(){
  if(state.mode==="daily"){$("playedStat").textContent=store.stats.played;$ ("streakStat").textContent=store.stats.streak;$("bestStat").textContent=store.stats.best;$("statsDetails").textContent=`Daily — Played: ${store.stats.played} · Wins: ${store.stats.wins} · Current streak: ${store.stats.streak} · Best streak: ${store.stats.best}.`;}
  else{$("playedStat").textContent=store.practice.played;$ ("streakStat").textContent=store.practice.wins;$("bestStat").textContent=store.practice.wins;$("statsDetails").textContent=`Practice — Puzzles completed: ${store.practice.wins}. Daily streaks are tracked separately.`;}
+ renderThemes();
 }
 async function dictionaryCheck(word){
  // Accept words already present in the game's verified puzzle vocabulary.
@@ -425,7 +538,7 @@ async function submit(e){
    state.won=true;
    if(state.mode==="daily"){
     const s=store.stats,yesterday=new Date(today.getTime()-DAY).toISOString().slice(0,10),day=store.daily[dateKey]||{};
-    if(day.counted!==true){s.played++;s.wins++;s.streak=s.lastPlayed===yesterday?s.streak+1:1;s.best=Math.max(s.best,s.streak);s.lastPlayed=dateKey;day.counted=true;store.daily[dateKey]=day;}
+    if(day.counted!==true){s.played++;s.wins++;s.streak=s.lastPlayed===yesterday?s.streak+1:1;s.best=Math.max(s.best,s.streak);s.lastPlayed=dateKey;day.counted=true;store.daily[dateKey]=day;const reward=unlockThemeForStreak(s.streak);if(reward)showReward(reward);if(signedInUser)persistDailyProgress(signedInUser);}
    }else{store.practice.played++;store.practice.wins++;}
    if(activeChallengeId&&supabaseClient&&signedInUser){
     const {error:scoreError}=await supabaseClient.rpc("submit_challenge_result",{p_challenge_id:activeChallengeId,p_moves:state.words.length-1});
@@ -480,7 +593,7 @@ function setAuthUI(user){
  $("signedInArea").style.display=user?"block":"none";
  $("multiplayerTools").style.display=user?"block":"none";
  $("accountLabel").textContent=user?`Signed in as ${user.user_metadata?.username||user.email}`:"";
- if(user){cloudMessage("You're connected to OVERLAP online.","success");refreshLeaderboard();}
+ if(user){cloudMessage("You're connected to OVERLAP online.","success");refreshLeaderboard();syncDailyProgress(user);}
 }
 async function initializeMultiplayer(){
  if(!supabaseClient){$("connectionStatus").textContent="Connection unavailable";cloudMessage("Supabase library could not load. Check your internet connection.");return;}
