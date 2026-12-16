@@ -825,8 +825,10 @@ async function showMatchRoom(match){
  $("roomCode").textContent=match.invite_code||activeMatchCode;
  $("roomStatus").textContent=match.status==="completed"?"Complete":match.status==="racing"?"Race starting":"Waiting for friend";
  $("roomMessage").textContent=match.mode==="race"?"Your friend will appear here. The race begins when both players have joined.":"Your friend can join and solve this puzzle whenever they’re ready.";
- await refreshMatchRoom();
+ // Clear any previous room timers BEFORE the first refresh. Clearing them
+ // after refresh erased the joining player's freshly-started countdown.
  stopMatchUpdates();
+ await refreshMatchRoom();
  matchChannel=supabaseClient.channel("overlap-match-"+match.id)
   .on("postgres_changes",{event:"*",schema:"public",table:"overlap_matches",filter:"id=eq."+match.id},()=>refreshMatchRoom())
   .on("postgres_changes",{event:"*",schema:"public",table:"overlap_match_players",filter:"match_id=eq."+match.id},()=>refreshMatchRoom())
